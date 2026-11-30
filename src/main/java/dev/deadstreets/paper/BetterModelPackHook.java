@@ -28,15 +28,19 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 /**
- * Injects Dead Streets' texture alias and model JSON overrides into BetterModel's
- * own generated pack. It never reads client files and never ships a zombie PNG.
+ * Injects Dead Streets' vanilla zombie base skin and model JSON overrides into
+ * BetterModel's generated pack. Crawler/Hulk geometry and animations remain custom;
+ * only their 64x64 UV texture source is the fixed vanilla adult zombie skin.
  *
  * BetterModel may obfuscate generated item/model filenames. We therefore identify
  * our 18 model parts by their deliberately unique zombie-skin UV signatures rather
  * than by filename prefixes.
  */
 final class BetterModelPackHook {
-    static final String ZOMBIE_TEXTURE_RESOURCE = "minecraft:entity/zombie/zombie";
+    private static final String LEGACY_CLIENT_ZOMBIE_TEXTURE_RESOURCE = "minecraft:entity/zombie/zombie";
+    static final String ZOMBIE_TEXTURE_RESOURCE = "deadstreets:entity/zombie_base";
+    static final String ZOMBIE_TEXTURE_PLUGIN_RESOURCE = "bettermodel/zombie_base.png";
+    static final String ZOMBIE_TEXTURE_PACK_PATH = "assets/deadstreets/textures/entity/zombie_base.png";
     private static final String ZOMBIE_TEXTURE_SPRITE = "deadstreets:item/zombie";
     private static final String CRAWLER_MODEL = "bettermodel/models/deadstreets_crawler.bbmodel";
     private static final String HULK_MODEL = "bettermodel/models/deadstreets_hulk.bbmodel";
@@ -84,6 +88,7 @@ final class BetterModelPackHook {
             }
 
             Set<String> expectedUv = expectedUvSignatures();
+            byte[] vanillaZombieTexture = readVanillaZombieBaseTexture();
             try (ZipFile zip = new ZipFile(generated.toFile())) {
                 Map<String, byte[]> files = new java.util.HashMap<>();
                 var entries = zip.entries();
@@ -147,62 +152,91 @@ final class BetterModelPackHook {
                             + signature + "; found " + count);
                 }
 
-                // Atlas sources are merged from active packs by the vanilla client.
-                // The single-file source resolves this resource through each client's ResourceManager.
-                // Since Dead Streets supplies no zombie PNG, a player's local override wins; otherwise vanilla wins.
-                // The alias belongs in the items atlas because BetterModel renders these parts as ItemDisplays.
+                // Keep the fixed adult vanilla zombie skin in our own namespace so it
+                // does not override or depend on the client's minecraft: zombie texture.
+                // BetterModel renders these parts as ItemDisplays, so register it in items.json.
+                files.put(ZOMBIE_TEXTURE_PACK_PATH, vanillaZombieTexture);
+                addAsset(assets, ZOMBIE_TEXTURE_PACK_PATH, vanillaZombieTexture);
+
                 String atlasPath = "assets/minecraft/atlases/items.json";
                 JsonObject atlas = files.containsKey(atlasPath)
                         ? JsonParser.parseString(new String(files.get(atlasPath), StandardCharsets.UTF_8)).getAsJsonObject()
                         : new JsonObject();
                 JsonArray sources = atlas.has("sources") && atlas.get("sources").isJsonArray()
                         ? atlas.getAsJsonArray("sources") : new JsonArray();
-                atlas.add("sources", sources);
-                boolean present = false;
+                JsonArray cleanedSources = new JsonArray();
                 for (JsonElement source : sources) {
-                    if (source.isJsonObject()
-                            && "minecraft:single".equals(source.getAsJsonObject().has("type") ? source.getAsJsonObject().get("type").getAsString() : "")
-                            && ZOMBIE_TEXTURE_RESOURCE.equals(source.getAsJsonObject().has("resource") ? source.getAsJsonObject().get("resource").getAsString() : "")
-                            && ZOMBIE_TEXTURE_SPRITE.equals(source.getAsJsonObject().has("sprite") ? source.getAsJsonObject().get("sprite").getAsString() : "")) {
-                        present = true;
-                        break;
+                    if (!source.isJsonObject()) {
+                        cleanedSources.add(source);
+                        continue;
                     }
+                    JsonObject object = source.getAsJsonObject();
+                    String resource = object.has("resource") ? object.get("resource").getAsString() : "";
+                    String sprite = object.has("sprite") ? object.get("sprite").getAsString() : "";
+                    boolean oldZombieMapping = LEGACY_CLIENT_ZOMBIE_TEXTURE_RESOURCE.equals(resource)
+                            || ZOMBIE_TEXTURE_RESOURCE.equals(resource)
+                            || ZOMBIE_TEXTURE_SPRITE.equals(sprite);
+                    if (!oldZombieMapping) cleanedSources.add(source);
                 }
-                if (!present) {
-                    JsonObject source = new JsonObject();
-                    source.addProperty("type", "minecraft:single");
-                    source.addProperty("resource", ZOMBIE_TEXTURE_RESOURCE);
-                    source.addProperty("sprite", ZOMBIE_TEXTURE_SPRITE);
-                    sources.add(source);
-                }
+                atlas.add("sources", cleanedSources);
+                JsonObject source = new JsonObject();
+                source.addProperty("type", "minecraft:single");
+                source.addProperty("resource", ZOMBIE_TEXTURE_RESOURCE);
+                source.addProperty("sprite", ZOMBIE_TEXTURE_SPRITE);
+                cleanedSources.add(source);
                 addAsset(assets, atlasPath, (atlas.toString() + "\n").getBytes(StandardCharsets.UTF_8));
 
-                // Remove the alias from blocks.json if an earlier build registered it there.
                 String oldAtlasPath = "assets/minecraft/atlases/blocks.json";
                 if (files.containsKey(oldAtlasPath)) {
                     JsonObject oldAtlas = JsonParser.parseString(new String(files.get(oldAtlasPath), StandardCharsets.UTF_8)).getAsJsonObject();
                     if (oldAtlas.has("sources") && oldAtlas.get("sources").isJsonArray()) {
                         JsonArray cleaned = new JsonArray();
-                        for (JsonElement source : oldAtlas.getAsJsonArray("sources")) {
-                            boolean zombieAlias = source.isJsonObject()
-                                    && (ZOMBIE_TEXTURE_RESOURCE.equals(source.getAsJsonObject().has("resource")
-                                            ? source.getAsJsonObject().get("resource").getAsString() : "")
-                                    || ZOMBIE_TEXTURE_SPRITE.equals(source.getAsJsonObject().has("sprite")
-                                            ? source.getAsJsonObject().get("sprite").getAsString() : ""));
-                            if (!zombieAlias) cleaned.add(source);
+                        for (JsonElement oldSource : oldAtlas.getAsJsonArray("sources")) {
+                            boolean zombieAlias = oldSource.isJsonObject()
+                                    && (LEGACY_CLIENT_ZOMBIE_TEXTURE_RESOURCE.equals(oldSource.getAsJsonObject().has("resource")
+                                            ? oldSource.getAsJsonObject().get("resource").getAsString() : "")
+                                    || ZOMBIE_TEXTURE_RESOURCE.equals(oldSource.getAsJsonObject().has("resource")
+                                            ? oldSource.getAsJsonObject().get("resource").getAsString() : "")
+                                    || ZOMBIE_TEXTURE_SPRITE.equals(oldSource.getAsJsonObject().has("sprite")
+                                            ? oldSource.getAsJsonObject().get("sprite").getAsString() : ""));
+                            if (!zombieAlias) cleaned.add(oldSource);
                         }
                         oldAtlas.add("sources", cleaned);
                         addAsset(assets, oldAtlasPath, (oldAtlas.toString() + "\n").getBytes(StandardCharsets.UTF_8));
                     }
                 }
                 injected = true;
-                plugin.getLogger().info("Injected zombie texture atlas registration and " + modelPaths.size()
-                        + " UV-matched infected model definitions into BetterModel's own pack (filename obfuscation supported).");
+                plugin.getLogger().info("Injected the bundled vanilla zombie base skin and " + modelPaths.size()
+                        + " UV-matched custom infected model definitions into BetterModel's own pack.");
             }
         } catch (Throwable failure) {
             plugin.getLogger().severe("BetterModel pack injection failed: " + failure.getClass().getSimpleName()
                     + ": " + failure.getMessage());
         }
+    }
+
+    private byte[] readVanillaZombieBaseTexture() throws IOException {
+        try (InputStream input = plugin.getResource(ZOMBIE_TEXTURE_PLUGIN_RESOURCE)) {
+            if (input == null) throw new IOException("Missing bundled vanilla zombie base skin: " + ZOMBIE_TEXTURE_PLUGIN_RESOURCE);
+            byte[] bytes = input.readAllBytes();
+            if (!isPng64x64(bytes))
+                throw new IOException("Bundled vanilla zombie base skin must be a valid 64x64 PNG: " + ZOMBIE_TEXTURE_PLUGIN_RESOURCE);
+            return bytes;
+        }
+    }
+
+    private static boolean isPng64x64(byte[] bytes) {
+        if (bytes == null || bytes.length < 24) return false;
+        byte[] signature = {(byte) 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a};
+        for (int i = 0; i < signature.length; i++) if (bytes[i] != signature[i]) return false;
+        return readPngInt(bytes, 16) == 64 && readPngInt(bytes, 20) == 64;
+    }
+
+    private static int readPngInt(byte[] bytes, int offset) {
+        return ((bytes[offset] & 0xff) << 24)
+                | ((bytes[offset + 1] & 0xff) << 16)
+                | ((bytes[offset + 2] & 0xff) << 8)
+                | (bytes[offset + 3] & 0xff);
     }
 
     private Set<String> expectedUvSignatures() throws IOException {
@@ -333,33 +367,49 @@ final class BetterModelPackHook {
                 atlas = JsonParser.parseString(new String(in.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonObject();
             }
             boolean found = false;
+            boolean staleClientAlias = false;
             if (atlas.has("sources") && atlas.get("sources").isJsonArray()) {
                 for (JsonElement source : atlas.getAsJsonArray("sources")) {
-                    if (source.isJsonObject() && source.getAsJsonObject().has("type")
-                            && "minecraft:single".equals(source.getAsJsonObject().get("type").getAsString())
-                            && source.getAsJsonObject().has("resource")
-                            && ZOMBIE_TEXTURE_RESOURCE.equals(source.getAsJsonObject().get("resource").getAsString())
-                            && source.getAsJsonObject().has("sprite")
-                            && ZOMBIE_TEXTURE_SPRITE.equals(source.getAsJsonObject().get("sprite").getAsString())) found = true;
+                    if (!source.isJsonObject()) continue;
+                    JsonObject object = source.getAsJsonObject();
+                    String resource = object.has("resource") ? object.get("resource").getAsString() : "";
+                    String sprite = object.has("sprite") ? object.get("sprite").getAsString() : "";
+                    if ("minecraft:single".equals(object.has("type") ? object.get("type").getAsString() : "")
+                            && ZOMBIE_TEXTURE_RESOURCE.equals(resource)
+                            && ZOMBIE_TEXTURE_SPRITE.equals(sprite)) found = true;
+                    if (LEGACY_CLIENT_ZOMBIE_TEXTURE_RESOURCE.equals(resource)) staleClientAlias = true;
                 }
             }
-            if (!found) throw new IOException("Injected zombie texture sprite is absent from BetterModel final items atlas.");
+            if (!found) throw new IOException("Bundled vanilla zombie base skin is absent from BetterModel final items atlas.");
+            if (staleClientAlias) throw new IOException("Old client-dependent minecraft zombie texture alias remains in the items atlas.");
+
+            ZipEntry baseSkinEntry = zip.getEntry(ZOMBIE_TEXTURE_PACK_PATH);
+            if (baseSkinEntry == null) throw new IOException("BetterModel pack is missing the bundled vanilla zombie base skin: " + ZOMBIE_TEXTURE_PACK_PATH);
+            byte[] actualBaseSkin;
+            try (var in = zip.getInputStream(baseSkinEntry)) { actualBaseSkin = in.readAllBytes(); }
+            byte[] expectedBaseSkin = readVanillaZombieBaseTexture();
+            if (!Arrays.equals(actualBaseSkin, expectedBaseSkin) || !isPng64x64(actualBaseSkin))
+                throw new IOException("BetterModel pack's vanilla zombie base skin does not match the official 26.2 texture embedded in the plugin JAR.");
+
             ZipEntry oldBlocksAtlas = zip.getEntry("assets/minecraft/atlases/blocks.json");
             if (oldBlocksAtlas != null) {
                 try (var in = zip.getInputStream(oldBlocksAtlas)) {
                     JsonObject oldAtlas = JsonParser.parseString(new String(in.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonObject();
                     if (oldAtlas.has("sources") && oldAtlas.get("sources").isJsonArray()) {
                         for (JsonElement source : oldAtlas.getAsJsonArray("sources")) {
-                            if (source.isJsonObject()
-                                    && ((source.getAsJsonObject().has("resource") && ZOMBIE_TEXTURE_RESOURCE.equals(source.getAsJsonObject().get("resource").getAsString()))
-                                        || (source.getAsJsonObject().has("sprite") && ZOMBIE_TEXTURE_SPRITE.equals(source.getAsJsonObject().get("sprite").getAsString()))))
-                                throw new IOException("Zombie texture alias is incorrectly registered in the blocks atlas.");
+                            if (source.isJsonObject()) {
+                                JsonObject object = source.getAsJsonObject();
+                                if ((object.has("resource") && (LEGACY_CLIENT_ZOMBIE_TEXTURE_RESOURCE.equals(object.get("resource").getAsString())
+                                        || ZOMBIE_TEXTURE_RESOURCE.equals(object.get("resource").getAsString())))
+                                        || (object.has("sprite") && ZOMBIE_TEXTURE_SPRITE.equals(object.get("sprite").getAsString())))
+                                    throw new IOException("Zombie base skin alias is incorrectly registered in the blocks atlas.");
+                            }
                         }
                     }
                 }
             }
             if (zip.getEntry("assets/minecraft/textures/entity/zombie/zombie.png") != null)
-                throw new IOException("Dead Streets must not replace the client's zombie texture PNG.");
+                throw new IOException("Dead Streets must not replace the client's global minecraft zombie texture.");
             var pngEntries = zip.entries();
             while (pngEntries.hasMoreElements()) {
                 ZipEntry entry = pngEntries.nextElement();
@@ -419,8 +469,8 @@ final class BetterModelPackHook {
                         + signature + "; expected one Crawler and one Hulk.");
             }
             return "items=" + referencedItems.size() + ", models=" + referencedModels.size()
-                    + ", zombie entity texture exposed as deadstreets:item/zombie in the items atlas, obfuscated filenames supported, internal-placeholder-images-audited="
-                    + internalPlaceholderImages.size() + ", matching-placeholder-pngs=0, no zombie PNG shipped";
+                    + ", vanilla-base-skin=" + ZOMBIE_TEXTURE_PACK_PATH + ", deadstreets:item/zombie registered in the items atlas, obfuscated filenames supported, internal-placeholder-images-audited="
+                    + internalPlaceholderImages.size() + ", matching-placeholder-pngs=0, bundled-skin-matches-official-26.2-texture";
         }
     }
 }
