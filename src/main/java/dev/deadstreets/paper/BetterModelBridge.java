@@ -213,12 +213,12 @@ final class BetterModelBridge {
     void handleResourcePackStatus(PlayerResourcePackStatusEvent event) {
         Player player = event.getPlayer();
         UUID packId = event.getID();
-        if (ResourcePackStackBridge.isMergedPack(packId)) {
+        if (ResourcePackStackBridge.isMergedPack(packId) || ResourcePackStackBridge.isDirectFallbackPack(packId)) {
             switch (event.getStatus()) {
                 case SUCCESSFULLY_LOADED -> {
                     packLoadedPlayers.add(player.getUniqueId());
                     plugin.getLogger().info("Player " + player.getName()
-                            + " successfully loaded the merged ResourcePackManager pack containing Dead Streets models.");
+                            + " successfully loaded the resource pack containing Dead Streets models.");
                     refreshPlayer(player);
                 }
                 case DECLINED, FAILED_DOWNLOAD, INVALID_URL, FAILED_RELOAD, DISCARDED -> {
