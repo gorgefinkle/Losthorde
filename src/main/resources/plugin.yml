@@ -5,7 +5,7 @@ api-version: '26.2'
 author: Dead Streets Project
 description: Persistent zombie populations with custom animated infected inheriting client zombie textures
 load: POSTWORLD
-softdepend: [Metropolis, BetterModel]
+softdepend: [Metropolis, BetterModel, QualityArmory, ResourcePackManager]
 commands:
   deadstreets:
     description: Dead Streets admin testing and diagnostics
