@@ -32,7 +32,7 @@ jobs:
           import re, json, base64, struct
           from zipfile import ZipFile
 
-          jar_path = "target/DeadStreets_R32.jar"
+          jar_path = "target/DeadStreets_R33.jar"
           with ZipFile(jar_path) as jar:
               names = jar.namelist()
               descriptor = jar.read("plugin.yml").decode("utf-8")
@@ -57,6 +57,26 @@ jobs:
                   if animation == "crawl":
                       root = next(group for group in model["groups"] if group["uuid"] == model["outliner"][0]["uuid"])
                       assert root["rotation"] == [-90, 0, 0], "Crawler's custom root geometry must be horizontal; do not rely on vanilla swimming pose"
+                  group_by_name = {g["name"]: g for g in model["groups"]}
+                  for side in ("left", "right"):
+                      shoe_group = group_by_name["shoe_" + side]
+                      leg_group = group_by_name["leg_" + side]
+                      assert shoe_group["uuid"] in leg_group["children"], f"{path}: {side} shoe is not parented to its leg"
+                      assert shoe_group["uuid"] not in root["children"], f"{path}: {side} shoe should inherit the leg hierarchy"
+                  if animation == "crawl":
+                      crawl_anim = next(a for a in model["animations"] if a["name"] == "crawl")
+                      for side in ("left", "right"):
+                          arm = group_by_name["arm_" + side]["uuid"]
+                          arm_frames = crawl_anim["animators"][arm]["keyframes"]
+                          assert all(abs(float(k["data_points"][0]["x"])) >= 160 for k in arm_frames), f"Crawler {side} arm must rotate forward after the -90 degree prone root"
+                  if animation == "heavy_walk":
+                      by_name = {e["name"]: e for e in model["elements"]}
+                      assert by_name["torso"]["to"][0] - by_name["torso"]["from"][0] >= 15, "Hulk torso must be broad rather than vertically stretched"
+                      assert by_name["hulk_shoulder_left"]["from"][0] <= -12 and by_name["hulk_shoulder_right"]["to"][0] >= 12, "Hulk silhouette must have massive shoulders"
+                      assert by_name["hulk_fist_left"]["to"][1] - by_name["hulk_fist_left"]["from"][1] >= 6, "Hulk fists must be visibly oversized"
+                      gait = next(a for a in model["animations"] if a["name"] == "heavy_walk")
+                      assert group_by_name["shoe_left"]["uuid"] not in gait["animators"], "Hulk feet must inherit leg motion"
+                      assert group_by_name["shoe_right"]["uuid"] not in gait["animators"], "Hulk feet must inherit leg motion"
                   assert model["textures"][0]["name"] == "-infected_skin.png", f"{path} must keep the UV image internal-only"
                   assert len(model["textures"]) == 2 and model["textures"][1]["name"] == "unused_pack_gate.png", f"{path} must have an unreferenced BetterModel import gate"
                   assert model["textures"][1]["id"] == "1", f"{path} unused import gate must be texture id 1"
@@ -70,12 +90,12 @@ jobs:
                       "head": [8, 8, 16, 16],
                       "torso": [20, 20, 28, 32],
                       "arm_right": [44, 20, 48, 32],
-                      "arm_left": [36, 52, 40, 64],
+                      "arm_left": [44, 20.25, 48, 32.25],
                       "leg_right": [4, 20, 8, 32],
-                      "leg_left": [20, 52, 24, 64],
+                      "leg_left": [4, 20.25, 8, 32.25],
                       "shirt_trim": [20, 36, 28, 39],
                       "shoe_right": [4, 30, 8, 32],
-                      "shoe_left": [20, 62, 24, 64],
+                      "shoe_left": [4.25, 30, 8.25, 32],
                   }
                   for element_name, uv in expected_uvs.items():
                       assert elements[element_name]["faces"]["north"]["uv"] == uv, f"{path} {element_name} is not mapped to the vanilla zombie atlas"
@@ -85,8 +105,8 @@ jobs:
               config = jar.read("config.yml").decode("utf-8")
               assert "target-display:" in config and "update-interval-ticks: 3" in config, "Aimed identity display is missing"
               assert "chat-health-bars:" not in config, "Obsolete chat health bars remain"
-              assert "resource-pack:" in config and "DeadStreets-R32-models.zip" in config, "Integrated BetterModel pack delivery URL is missing"
-              assert "r32-single-resource-pack-delivery/release-assets/DeadStreets-R32-models.zip" in config, "R32 model pack URL must point at the R32 validation branch"
+              assert "resource-pack:" in config and "DeadStreets-R33-models.zip" in config, "Integrated BetterModel pack delivery URL is missing"
+              assert "r33-infected-model-rework/release-assets/DeadStreets-R33-models.zip" in config, "R33 model pack URL must point at the R33 validation branch"
           horde = open("src/main/java/dev/deadstreets/paper/HordeManager.java", encoding="utf-8").read()
           warning = open("src/main/java/dev/deadstreets/paper/DeadStreetsPlugin.java", encoding="utf-8").read()
           assert "eta,dist" in horde, "Horde alert does not pass live block distance"
@@ -135,7 +155,7 @@ jobs:
           assert "expectedUvSignatures()" in pack_hook and "matchingUvSignature(model, expectedUv)" in pack_hook, "BetterModel model discovery must work with obfuscated filenames by matching model UV geometry"
           assert "internalPlaceholderImages()" in pack_hook and "Arrays.equals(image, placeholderImage)" in pack_hook, "BetterModel pack audit must prove embedded placeholder image bytes are not exported"
           assert 'path.contains("deadstreets_")' not in pack_hook and 'itemPath.contains("deadstreets_")' not in pack_hook, "Do not depend on BetterModel's optional filename obfuscation setting"
-          print("Packaging check passed: optional BetterModel integration, custom horizontal Crawler model, three-block Hulk model, official vanilla 26.2 base skin embedded and namespaced, UV-matched item-atlas sprite, both model assets and targeted identity display are present.")
+          print("Packaging check passed: optional BetterModel integration, forward-reaching horizontal Crawler, broad brute Hulk model with leg-linked feet, official vanilla 26.2 base skin embedded and namespaced, UV-matched item-atlas sprite, both model assets and targeted identity display are present.")
           PY
       - name: Download Paper 26.2
         run: |
@@ -187,7 +207,7 @@ jobs:
       - name: Run Paper 26.2 without optional plugins
         run: |
           mkdir -p plugins
-          cp target/DeadStreets_R32.jar plugins/DeadStreets.jar
+          cp target/DeadStreets_R33.jar plugins/DeadStreets.jar
           test "$(find plugins -maxdepth 1 -type f -name '*.jar' | wc -l)" -eq 1
           echo 'eula=true' > eula.txt
           cat > server.properties <<'EOF'
@@ -213,7 +233,7 @@ jobs:
             wait "$SERVER_PID" 2>/dev/null || true
             exit 1
           fi
-          grep -F 'Dead Streets R32:' logs/latest.log
+          grep -F 'Dead Streets R33:' logs/latest.log
           grep -F 'Native infected smoke test passed' logs/latest.log
           kill -TERM "$SERVER_PID" 2>/dev/null || true
           for attempt in $(seq 1 15); do
@@ -228,7 +248,7 @@ jobs:
       - name: Run Paper 26.2 with BetterModel and validate imported assets
         run: |
           mkdir -p bettermodel-smoke/plugins
-          cp target/DeadStreets_R32.jar bettermodel-smoke/plugins/DeadStreets.jar
+          cp target/DeadStreets_R33.jar bettermodel-smoke/plugins/DeadStreets.jar
           cp bettermodel.jar bettermodel-smoke/plugins/BetterModel.jar
           mkdir -p bettermodel-smoke/plugins/BetterModel
           unzip -p bettermodel.jar config.yml > bettermodel-smoke/plugins/BetterModel/config.yml
@@ -280,36 +300,36 @@ jobs:
       - name: Upload integrated BetterModel pack for inspection
         uses: actions/upload-artifact@v4
         with:
-          name: DeadStreets-R32-integrated-model-pack
+          name: DeadStreets-R33-integrated-model-pack
           path: bettermodel-smoke/plugins/BetterModel/build.zip
           if-no-files-found: error
           retention-days: 30
       - name: Publish integrated BetterModel pack
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/r32-single-resource-pack-delivery'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/r33-infected-model-rework'
         run: |
           mkdir -p release-assets
-          cp bettermodel-smoke/plugins/BetterModel/build.zip release-assets/DeadStreets-R32-models.zip
+          cp bettermodel-smoke/plugins/BetterModel/build.zip release-assets/DeadStreets-R33-models.zip
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f release-assets/DeadStreets-R32-models.zip
+          git add -f release-assets/DeadStreets-R33-models.zip
           if ! git diff --cached --quiet; then
-            git commit -m "Publish Dead Streets R32 integrated BetterModel pack"
+            git commit -m "Publish Dead Streets R33 integrated BetterModel pack"
             git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
       - name: Package full source
         run: |
           mkdir -p dist
-          cp target/DeadStreets_R32.jar dist/
-          git archive --format=zip --output=dist/DeadStreets_R32-source.zip HEAD
+          cp target/DeadStreets_R33.jar dist/
+          git archive --format=zip --output=dist/DeadStreets_R33-source.zip HEAD
           # The official vanilla skin is generated before Maven and appended so this is a complete rebuildable source archive.
-          zip -q -g dist/DeadStreets_R32-source.zip src/main/resources/bettermodel/zombie_base.png
+          zip -q -g dist/DeadStreets_R33-source.zip src/main/resources/bettermodel/zombie_base.png
           cd dist
-          zip -q DeadStreets-R32-delivery.zip DeadStreets_R32.jar DeadStreets_R32-source.zip
+          zip -q DeadStreets-R33-delivery.zip DeadStreets_R33.jar DeadStreets_R33-source.zip
           cd ..
       - name: Upload test build
         uses: actions/upload-artifact@v4
         with:
-          name: DeadStreets-R32-test-build
-          path: dist/DeadStreets-R32-delivery.zip
+          name: DeadStreets-R33-test-build
+          path: dist/DeadStreets-R33-delivery.zip
           if-no-files-found: error
           retention-days: 30
