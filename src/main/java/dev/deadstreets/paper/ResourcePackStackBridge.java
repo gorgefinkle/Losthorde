@@ -1,0 +1,162 @@
+package dev.deadstreets.paper;
+
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
+import org.bukkit.plugin.Plugin;
+
+import java.lang.reflect.Method;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Keeps Dead Streets' BetterModel assets in the same merged pack as the other
+ * server plugins. In particular, QualityArmory sends with setResourcePack(),
+ * which replaces previously-added server packs. ResourcePackManager then
+ * sends its merged pack additively after that replacing pack has loaded.
+ */
+final class ResourcePackStackBridge {
+    private static final UUID RSPM_PACK_ID =
+            UUID.fromString("a1b2c3d4-e5f6-4a5b-8c9d-0e1f2a3b4c5d");
+    private static final UUID BLOOD_MOON_PACK_ID =
+            UUID.fromString("7c95a6b4-1f2d-4c3b-9a10-6d5e2f8b4c71");
+    private static final UUID DIRECT_FALLBACK_PACK_ID =
+            UUID.fromString("c2aa413d-7777-4eaf-9ca0-bfe84b7d0029");
+
+    private final DeadStreetsPlugin plugin;
+    private final Set<UUID> scheduledPlayers = ConcurrentHashMap.newKeySet();
+    private volatile String registeredSignature;
+
+    ResourcePackStackBridge(DeadStreetsPlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    void schedule(Player player) {
+        if (player == null || !player.isOnline() || !scheduledPlayers.add(player.getUniqueId())) return;
+        // QualityArmory's default join send is delayed. Register the merged inputs
+        // immediately, then its later setResourcePack() is repaired by the status
+        // event handler below.
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            scheduledPlayers.remove(player.getUniqueId());
+            if (player.isOnline()) registerMergedInputs(player);
+        }, 20L);
+    }
+
+    private void registerMergedInputs(Player player) {
+        if (!plugin.getConfig().getBoolean("models.bettermodel.resource-pack.enabled", true)) return;
+        String modelUrl = plugin.getConfig().getString("models.bettermodel.resource-pack.url", "").trim();
+        if (!isHttps(modelUrl)) {
+            plugin.getLogger().severe("BetterModel merged-pack registration aborted: configured model-pack URL is not HTTPS.");
+            return;
+        }
+
+        Plugin rspm = Bukkit.getPluginManager().getPlugin("ResourcePackManager");
+        boolean qaEnabled = Bukkit.getPluginManager().isPluginEnabled("QualityArmory");
+        if (rspm == null || !rspm.isEnabled()) {
+            if (qaEnabled) {
+                plugin.getLogger().severe("QualityArmory replaces the server pack with setResourcePack(), but ResourcePackManager is unavailable; refusing to send a conflicting standalone infected atlas.");
+                return;
+            }
+            sendStandaloneFallback(player, modelUrl);
+            return;
+        }
+
+        String qualityArmoryUrl = null;
+        if (qaEnabled) {
+            qualityArmoryUrl = resolveQualityArmoryPack(player);
+            if (!isHttps(qualityArmoryUrl)) {
+                plugin.getLogger().severe("Could not resolve QualityArmory's active resource-pack URL; the Dead Streets pack was not sent separately because that would replace QualityArmory's item atlas.");
+                return;
+            }
+        }
+
+        String signature = modelUrl + "\n" + (qualityArmoryUrl == null ? "" : qualityArmoryUrl);
+        synchronized (this) {
+            if (signature.equals(registeredSignature)) {
+                sendMergedPack(player);
+                return;
+            }
+            try {
+                Class<?> api = Class.forName("com.magmaguy.resourcepackmanager.api.ResourcePackManagerAPI");
+                Method register = api.getMethod("registerRemoteResourcePack",
+                        String.class, String.class, boolean.class, boolean.class, boolean.class, String.class);
+                // The RSPM mixer merges atlas source arrays, modern item definitions,
+                // and independent namespaces instead of replacing the entire atlas.
+                register.invoke(null, "DeadStreets", modelUrl, false, false, true, "");
+                if (qualityArmoryUrl != null) {
+                    register.invoke(null, "QualityArmory", qualityArmoryUrl, false, false, true, "");
+                }
+                api.getMethod("reloadResourcePack").invoke(null);
+                registeredSignature = signature;
+                plugin.getLogger().info("Registered Dead Streets and "
+                        + (qualityArmoryUrl == null ? "available server packs" : "QualityArmory")
+                        + " with ResourcePackManager; its merged pack will be delivered after mixing.");
+            } catch (ReflectiveOperationException failure) {
+                plugin.getLogger().severe("Could not register the infected model assets with ResourcePackManager: "
+                        + rootMessage(failure));
+            }
+        }
+    }
+
+    private String resolveQualityArmoryPack(Player player) {
+        try {
+            Class<?> items = Class.forName("me.zombie_striker.customitemmanager.CustomItemManager");
+            Object value = items.getMethod("getResourcepack", Player.class).invoke(null, player);
+            return value instanceof String url ? url.trim() : null;
+        } catch (ReflectiveOperationException failure) {
+            plugin.getLogger().severe("QualityArmory is enabled, but its active player-version pack URL could not be read: "
+                    + rootMessage(failure));
+            return null;
+        }
+    }
+
+    /**
+     * Called after a replacing pack (notably QualityArmory) reports that it has
+     * loaded. AutoHost uses addResourcePack(), preserving the replacing pack
+     * while layering the merged RSPM output on top. If RSPM is still mixing,
+     * AutoHost queues this player and sends it when the new output is ready.
+     */
+    void reassertMergedPack(Player player) {
+        if (player == null || !player.isOnline() || registeredSignature == null) return;
+        Bukkit.getScheduler().runTask(plugin, () -> sendMergedPack(player));
+    }
+
+    private void sendMergedPack(Player player) {
+        if (!player.isOnline()) return;
+        try {
+            Class<?> autoHost = Class.forName("com.magmaguy.resourcepackmanager.autohost.AutoHost");
+            autoHost.getMethod("sendResourcePack", Player.class).invoke(null, player);
+        } catch (ReflectiveOperationException failure) {
+            plugin.getLogger().warning("Could not ask ResourcePackManager to reapply its merged pack for "
+                    + player.getName() + ": " + rootMessage(failure));
+        }
+    }
+
+    private void sendStandaloneFallback(Player player, String url) {
+        try {
+            player.addResourcePack(DIRECT_FALLBACK_PACK_ID, url, null,
+                    "Dead Streets infected models", false);
+            plugin.getLogger().warning("ResourcePackManager is absent; sent the standalone Dead Streets pack. "
+                    + "This fallback is only safe when no other plugin replaces the item atlas.");
+        } catch (RuntimeException failure) {
+            plugin.getLogger().severe("Could not request the standalone Dead Streets pack: " + failure.getMessage());
+        }
+    }
+
+    static boolean isMergedPack(UUID id) {
+        return RSPM_PACK_ID.equals(id);
+    }
+
+    static boolean isMoonPack(UUID id) {
+        return BLOOD_MOON_PACK_ID.equals(id);
+    }
+
+    private static boolean isHttps(String value) {
+        return value != null && value.startsWith("https://");
+    }
+
+    private static String rootMessage(ReflectiveOperationException failure) {
+        Throwable cause = failure.getCause() == null ? failure : failure.getCause();
+        return cause.getMessage() == null ? cause.getClass().getSimpleName() : cause.getMessage();
+    }
+}
