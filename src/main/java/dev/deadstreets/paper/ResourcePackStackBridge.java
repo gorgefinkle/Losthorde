@@ -12,10 +12,10 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Keeps Dead Streets' BetterModel assets in the same merged pack as the other
- * server plugins. In particular, QualityArmory sends with setResourcePack(),
- * which replaces previously-added server packs. ResourcePackManager then
- * sends its merged pack additively after that replacing pack has loaded.
+ * Registers the live BetterModel archive, QualityArmory's active client-version
+ * pack, and the MTVehicles ZIP configured by LOSTLootz as sources in one
+ * ResourcePackManager merge. QualityArmory may replace prior server packs, so
+ * the final merged output is re-applied additively after a replacing pack loads.
  */
 final class ResourcePackStackBridge {
     private static final UUID RSPM_PACK_ID =
