@@ -179,7 +179,10 @@ final class ResourcePackStackBridge {
             YamlConfiguration config = YamlConfiguration.loadConfiguration(configFile);
             boolean wasEnabled = config.getBoolean("resourcePacks.mtvehicles.enabled", false);
             config.set("resourcePacks.mtvehicles.enabled", false);
-            if (wasEnabled) config.save(configFile);
+            if (wasEnabled) {
+                config.save(configFile);
+                lostLootz.reloadConfig();
+            }
             plugin.getLogger().info("Disabled LOSTLootz standalone MTVehicles pack delivery while preserving resourcePacks.mtvehicles.url for the RSPM merge.");
         } catch (Exception failure) {
             plugin.getLogger().warning("Could not disable LOSTLootz standalone MTVehicles pack delivery: "
