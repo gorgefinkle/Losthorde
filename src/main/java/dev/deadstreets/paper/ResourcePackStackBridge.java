@@ -77,20 +77,32 @@ final class ResourcePackStackBridge {
                 return;
             }
             try {
+                Plugin betterModel = Bukkit.getPluginManager().getPlugin("BetterModel");
+                if (betterModel == null || !betterModel.isEnabled()) {
+                    plugin.getLogger().severe("ResourcePackManager registration aborted: BetterModel is not enabled.");
+                    return;
+                }
+                java.nio.file.Path liveBetterModelPack = betterModel.getDataFolder().toPath().resolve("build.zip");
+                if (!java.nio.file.Files.isRegularFile(liveBetterModelPack)) {
+                    plugin.getLogger().severe("ResourcePackManager registration aborted: live BetterModel build.zip is missing.");
+                    return;
+                }
                 Class<?> api = Class.forName("com.magmaguy.resourcepackmanager.api.ResourcePackManagerAPI");
-                Method register = api.getMethod("registerRemoteResourcePack",
+                Method registerLocal = api.getMethod("registerLocalResourcePack",
                         String.class, String.class, boolean.class, boolean.class, boolean.class, String.class);
-                // The RSPM mixer merges atlas source arrays, modern item definitions,
-                // and independent namespaces instead of replacing the entire atlas.
-                register.invoke(null, "DeadStreets", modelUrl, false, false, true, "");
+                Method registerRemote = api.getMethod("registerRemoteResourcePack",
+                        String.class, String.class, boolean.class, boolean.class, boolean.class, String.class);
+                // Register the live generated archive, not a CI copy. RSPM merges
+                // atlas source arrays and modern item definitions without losing QA's entries.
+                registerLocal.invoke(null, "DeadStreets", "BetterModel/build.zip", false, false, true, "");
                 if (qualityArmoryUrl != null) {
-                    register.invoke(null, "QualityArmory", qualityArmoryUrl, false, false, true, "");
+                    registerRemote.invoke(null, "QualityArmory", qualityArmoryUrl, false, false, true, "");
                 }
                 api.getMethod("reloadResourcePack").invoke(null);
                 registeredSignature = signature;
-                plugin.getLogger().info("Registered Dead Streets and "
-                        + (qualityArmoryUrl == null ? "available server packs" : "QualityArmory")
-                        + " with ResourcePackManager; its merged pack will be delivered after mixing.");
+                plugin.getLogger().info("Registered live BetterModel build.zip and "
+                        + (qualityArmoryUrl == null ? "other configured packs" : "QualityArmory")
+                        + " with ResourcePackManager; the merged pack will be delivered after mixing.");
             } catch (ReflectiveOperationException failure) {
                 plugin.getLogger().severe("Could not register the infected model assets with ResourcePackManager: "
                         + rootMessage(failure));
