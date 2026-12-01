@@ -1,28 +1,21 @@
-# Infected rendering (R23)
+# Infected rendering (R33)
 
-Dead Streets uses BetterModel for custom Crawler and Hulk geometry/animation. It does not ship or retrieve a zombie skin PNG.
+Dead Streets uses BetterModel for custom Crawler and Hulk geometry/animation. Both remain textured with the bundled official Minecraft 26.2 adult zombie skin, addressed through the dedicated Dead Streets atlas sprite. The resource pack remains a source in the single ResourcePackManager merge together with QualityArmory and MTVehicles.
 
-## What changed after R22
+## R33 model corrections
 
-R22 registered the zombie entity texture in a separate pack, but the client still rendered checkerboards. That approach is retired.
+- Crawler arms are rotated into a forward-reaching prone pose; the previous upright arm swing made them point backward after the body was rotated horizontal.
+- Crawler and Hulk feet are child bones of their corresponding animated leg bones. There is no independent foot cycle to drift out of sync.
+- The left-side limb faces use the same known-good zombie atlas panels as their matching right-side limbs, with a tiny UV offset so the pack injector can still audit every model part independently.
+- Hulk proportions have been rebuilt around a broad torso, oversized shoulders, heavier forearms, fists, thicker legs and larger boots. Its walk cycle is slower and more weighted; it is not simply a scaled-up runner.
 
-R23 uses BetterModel's official `PluginStartReloadEvent` and `PackZipper` API. On the first reload, BetterModel imports the Blockbench models. On the following reload, Dead Streets injects the rewritten item-model JSON and the zombie sprite source into BetterModel's own generated pack before it is zipped.
-
-The injected model definitions reference `minecraft:entity/zombie/zombie`. No `assets/minecraft/textures/entity/zombie/zombie.png` is included, so the client's active resource-pack stack remains responsible for supplying that texture. The final integrated pack is then delivered automatically by the server; players do not manually install anything or alter their local `.minecraft/resourcepacks` folder.
-
-The server-side audit checks:
-- 9 Crawler and 9 Hulk item definitions resolve to 18 generated model files
-- every generated model texture points to the vanilla zombie texture identifier
-- the item atlas contains the zombie sprite source
-- no zombie texture PNG is shipped
-
-This audit proves the generated pack structure, not a successful real-client render. A Minecraft client test is still required to confirm the final atlas bake and texture inheritance with the user's active texture pack.
+The server-side tests validate model structure, UV signatures, the forward crawler arm rotations, the broad Hulk silhouette and the foot-bone hierarchy. They do not prove a successful real-client render; a Minecraft client test remains necessary.
 
 ## Infected models
 
 - Runner: native zombie presentation with increased movement speed.
 - Popper: native zombie presentation with slow movement and the death burst/crawler release gameplay.
-- Crawler: custom horizontal body and looping crawl animation, with the native low-profile pose retained for its hitbox/gameplay.
-- Hulk: custom broad/heavy body geometry and heavy-walk animation, while retaining its approximately three-block gameplay scale.
+- Crawler: custom horizontal body and forward-reaching looping crawl animation, with native gameplay hitbox retained.
+- Hulk: broad, heavy custom body and weighted walk animation, retaining its approximately three-block gameplay scale.
 
 BetterModel remains optional. If it is absent or disabled, infected retain their native zombie fallback appearance and gameplay.
