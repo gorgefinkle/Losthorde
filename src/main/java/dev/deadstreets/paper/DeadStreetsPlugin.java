@@ -129,7 +129,7 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
         hordes.start();
         bloodMoon.start();
         scragglers.start();
-        getLogger().info("Dead Streets R29: BetterModel custom infected geometry is enabled; Crawlers and Hulks use the bundled vanilla adult-zombie base skin.");
+        getLogger().info("Dead Streets R30: BetterModel custom infected geometry is enabled; Crawlers and Hulks use the bundled vanilla adult-zombie base skin.");
     }
     @Override public void onDisable() {
         if (spawners != null) spawners.stop();
