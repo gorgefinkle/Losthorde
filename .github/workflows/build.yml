@@ -207,6 +207,7 @@ jobs:
           PY
       - name: Run Paper 26.2 without optional plugins
         run: |
+          set -euo pipefail
           mkdir -p plugins
           cp target/DeadStreets_R33.jar plugins/DeadStreets.jar
           test "$(find plugins -maxdepth 1 -type f -name '*.jar' | wc -l)" -eq 1
@@ -218,7 +219,11 @@ jobs:
           simulation-distance=4
           spawn-protection=0
           EOF
-          java -Ddeadstreets.native-smoke=true -Xms1G -Xmx1G -jar paper.jar --nogui > server-console.log 2>&1 &
+          echo "Paper runtime diagnostics:"
+          java -version
+          ls -lh paper.jar plugins/DeadStreets.jar
+          unzip -t paper.jar >/dev/null
+          java -Ddeadstreets.native-smoke=true -Xms256M -Xmx768M -XX:+UseSerialGC -jar paper.jar --nogui > server-console.log 2>&1 &
           SERVER_PID=$!
           READY=0
           for attempt in $(seq 1 180); do
@@ -228,10 +233,18 @@ jobs:
             sleep 1
           done
           if [ "$READY" -ne 1 ]; then
-            cat server-console.log
+            echo "Paper did not reach the Dead Streets smoke-test marker."
+            echo "Process status:"
+            ps -p "$SERVER_PID" -o pid=,stat=,etime=,cmd= || true
+            set +e
+            wait "$SERVER_PID"
+            PAPER_EXIT=$?
+            set -e
+            echo "Paper JVM exit code: $PAPER_EXIT"
+            echo "Paper console log:"
+            cat server-console.log || true
+            echo "Paper latest log:"
             cat logs/latest.log 2>/dev/null || true
-            kill "$SERVER_PID" 2>/dev/null || true
-            wait "$SERVER_PID" 2>/dev/null || true
             exit 1
           fi
           grep -F 'Dead Streets R33:' logs/latest.log
