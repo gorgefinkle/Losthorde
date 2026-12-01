@@ -38,6 +38,7 @@ jobs:
               descriptor = jar.read("plugin.yml").decode("utf-8")
               assert not re.search(r"(?m)^depend\\s*:", descriptor), "BetterModel must remain optional"
               assert "BetterModel" in descriptor, "BetterModel soft dependency missing"
+              assert "QualityArmory" in descriptor and "ResourcePackManager" in descriptor, "Optional resource-pack stack dependencies must load before Dead Streets"
               assert "bettermodel/models/deadstreets_crawler.bbmodel" in names, "Crawler Blockbench model missing"
               assert "bettermodel/models/deadstreets_hulk.bbmodel" in names, "Hulk Blockbench model missing"
               assert "bettermodel/zombie_base.png" in names, "Official vanilla adult zombie base skin missing from plugin JAR"
