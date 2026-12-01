@@ -225,39 +225,24 @@ jobs:
           java -version
           ls -lh paper.jar plugins/DeadStreets.jar
           test -s paper.jar
-          java -Ddeadstreets.native-smoke=true -Xms256M -Xmx768M -XX:+UseSerialGC -jar paper.jar --nogui > server-console.log 2>&1 &
-          SERVER_PID=$!
-          READY=0
-          for attempt in $(seq 1 180); do
-            if grep -Fq 'Native infected smoke test passed' logs/latest.log 2>/dev/null; then READY=1; break; fi
-            if grep -Eq 'Error occurred while enabling DeadStreets|NoClassDefFoundError|NoSuchMethodError' logs/latest.log 2>/dev/null; then break; fi
-            if ! kill -0 "$SERVER_PID" 2>/dev/null; then break; fi
-            sleep 1
-          done
-          if [ "$READY" -ne 1 ]; then
+          set +e
+          timeout --signal=TERM --kill-after=10s 60s java -Ddeadstreets.native-smoke=true -Xms128M -Xmx512M -XX:+UseSerialGC -jar paper.jar --nogui > server-console.log 2>&1
+          PAPER_EXIT=$?
+          set -e
+          echo "Paper JVM/timeout exit code: $PAPER_EXIT"
+          echo "Paper console log:"
+          cat server-console.log || true
+          echo "Paper latest log:"
+          cat logs/latest.log 2>/dev/null || true
+          if ! grep -Fq 'Native infected smoke test passed' logs/latest.log 2>/dev/null; then
             echo "Paper did not reach the Dead Streets smoke-test marker."
-            echo "Process status:"
-            ps -p "$SERVER_PID" -o pid=,stat=,etime=,cmd= || true
-            set +e
-            wait "$SERVER_PID"
-            PAPER_EXIT=$?
-            set -e
-            echo "Paper JVM exit code: $PAPER_EXIT"
-            echo "Paper console log:"
-            cat server-console.log || true
-            echo "Paper latest log:"
-            cat logs/latest.log 2>/dev/null || true
             exit 1
           fi
           grep -F 'Dead Streets R33:' logs/latest.log
           grep -F 'Native infected smoke test passed' logs/latest.log
-          kill -TERM "$SERVER_PID" 2>/dev/null || true
-          for attempt in $(seq 1 15); do
-            if ! kill -0 "$SERVER_PID" 2>/dev/null; then break; fi
-            sleep 1
-          done
-          kill -KILL "$SERVER_PID" 2>/dev/null || true
-          wait "$SERVER_PID" 2>/dev/null || true
+          # Exit 124 is expected: timeout stops the otherwise-running server after
+          # the plugin's startup smoke marker has been written.
+          test "$PAPER_EXIT" -eq 124
       - name: Download BetterModel 3.7.1
         run: |
           curl -fL 'https://github.com/toxicity188/BetterModel/releases/download/3.7.1/bettermodel-3.7.1-paper.jar' -o bettermodel.jar
