@@ -30,11 +30,14 @@ final class BetterModelBridge {
     private boolean warnedApi;
     private boolean packReady;
     private final BetterModelPackHook packHook;
-    private final java.util.Set<UUID> packSentPlayers = new java.util.HashSet<>();
     private final java.util.Set<UUID> packLoadedPlayers = new java.util.HashSet<>();
-    private static final UUID DEAD_STREETS_PACK_ID = UUID.fromString("b9c1d6e7-2f43-4b83-9a11-5d72e6c0a422");
+    private final ResourcePackStackBridge resourcePackStack;
 
-    BetterModelBridge(DeadStreetsPlugin plugin) { this.plugin = plugin; this.packHook = new BetterModelPackHook(plugin); }
+    BetterModelBridge(DeadStreetsPlugin plugin) {
+        this.plugin = plugin;
+        this.packHook = new BetterModelPackHook(plugin);
+        this.resourcePackStack = new ResourcePackStackBridge(plugin);
+    }
 
     void installAssetsAndReload() {
         if (!plugin.getConfig().getBoolean("models.bettermodel.enabled", true)) return;
@@ -69,7 +72,7 @@ final class BetterModelBridge {
                             plugin.getLogger().info("BetterModel integrated texture-pack audit passed: " + report);
                             if (Boolean.getBoolean("deadstreets.bettermodel-smoke")) plugin.getLogger().info("BetterModel integrated pack smoke test passed: " + report);
                             plugin.getLogger().info("BetterModel model assets and the bundled vanilla adult-zombie base skin are integrated; Crawler/Hulk geometry and animations remain custom.");
-                            for (Player online : Bukkit.getOnlinePlayers()) Bukkit.getScheduler().runTaskLater(plugin, () -> sendModelResourcePack(online), 20L);
+                            for (Player online : Bukkit.getOnlinePlayers()) resourcePackStack.schedule(online);
                         } catch (IOException failure) {
                             plugin.getLogger().severe("BetterModel integrated pack audit failed: " + failure.getMessage());
                         }
@@ -202,45 +205,45 @@ final class BetterModelBridge {
         }
     }
 
-    void sendModelResourcePack(Player player) {
-        if (!packReady || !player.isOnline() || !plugin.getConfig().getBoolean("models.bettermodel.resource-pack.enabled", true)) return;
-        String url = plugin.getConfig().getString("models.bettermodel.resource-pack.url", "").trim();
-        if (url.isEmpty() || !url.startsWith("https://")) {
-            plugin.getLogger().severe("Integrated BetterModel model pack URL is missing or is not HTTPS.");
-            return;
-        }
-        if (!packSentPlayers.add(player.getUniqueId())) return;
-        try {
-            player.addResourcePack(DEAD_STREETS_PACK_ID, url, null,
-                    "Dead Streets infected geometry (uses your active zombie texture pack)", false);
-            plugin.getLogger().info("Requested the integrated BetterModel pack for " + player.getName() + ".");
-        } catch (IllegalArgumentException failure) {
-            packSentPlayers.remove(player.getUniqueId());
-            plugin.getLogger().severe("Could not request the integrated BetterModel pack for " + player.getName() + ": " + failure.getMessage());
-        }
+    void onPlayerJoin(Player player) {
+        if (!packReady || !plugin.getConfig().getBoolean("models.bettermodel.resource-pack.enabled", true)) return;
+        resourcePackStack.schedule(player);
     }
 
     void handleResourcePackStatus(PlayerResourcePackStatusEvent event) {
-        if (!DEAD_STREETS_PACK_ID.equals(event.getID())) return;
         Player player = event.getPlayer();
-        switch (event.getStatus()) {
-            case SUCCESSFULLY_LOADED -> {
-                packLoadedPlayers.add(player.getUniqueId());
-                plugin.getLogger().info("Player " + player.getName() + " successfully loaded the integrated Dead Streets model pack.");
-                refreshPlayer(player);
-            }
-            case DECLINED, FAILED_DOWNLOAD, INVALID_URL, FAILED_RELOAD, DISCARDED -> {
-                if (packLoadedPlayers.remove(player.getUniqueId())) {
-                    for (Object tracker : trackers.values()) hideFromPlayer(tracker, player);
+        UUID packId = event.getID();
+        if (ResourcePackStackBridge.isMergedPack(packId)) {
+            switch (event.getStatus()) {
+                case SUCCESSFULLY_LOADED -> {
+                    packLoadedPlayers.add(player.getUniqueId());
+                    plugin.getLogger().info("Player " + player.getName()
+                            + " successfully loaded the merged ResourcePackManager pack containing Dead Streets models.");
+                    refreshPlayer(player);
                 }
+                case DECLINED, FAILED_DOWNLOAD, INVALID_URL, FAILED_RELOAD, DISCARDED -> {
+                    if (packLoadedPlayers.remove(player.getUniqueId())) {
+                        for (Object tracker : trackers.values()) hideFromPlayer(tracker, player);
+                    }
+                }
+                default -> { }
             }
-            default -> { }
+            return;
+        }
+        // The Blood Moon pack is additive and intentionally independent. Do not
+        // put the merged base pack above it, or its temporary sky textures could be hidden.
+        if (ResourcePackStackBridge.isMoonPack(packId)) return;
+
+        // QualityArmory uses Player#setResourcePack(), replacing every previously
+        // sent server pack. Once that replacement has loaded, append the merged
+        // RSPM pack again. RSPM's AutoHost queues the send if its new mix is not ready.
+        if (packReady && event.getStatus() == PlayerResourcePackStatusEvent.Status.SUCCESSFULLY_LOADED) {
+            resourcePackStack.reassertMergedPack(player);
         }
     }
 
-    // Pack status belongs to a connection, not a UUID; clear it so reconnects request the pack again.
+    // Pack status belongs to a connection, not a UUID; clear it on reconnect.
     void forgetPackPlayer(UUID playerId) {
-        packSentPlayers.remove(playerId);
         packLoadedPlayers.remove(playerId);
     }
 
