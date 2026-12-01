@@ -12,10 +12,9 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Registers the live BetterModel archive, QualityArmory's active client-version
- * pack, and the MTVehicles ZIP configured by LOSTLootz as sources in one
- * ResourcePackManager merge. QualityArmory may replace prior server packs, so
- * the final merged output is re-applied additively after a replacing pack loads.
+ * Registers BetterModel, QualityArmory, and MTVehicles as sources in one
+ * ResourcePackManager merge. RSPM is the sole owner of player delivery:
+ * this bridge never sends or re-sends the merged pack itself.
  */
 final class ResourcePackStackBridge {
     private static final UUID RSPM_PACK_ID =
@@ -31,13 +30,13 @@ final class ResourcePackStackBridge {
 
     ResourcePackStackBridge(DeadStreetsPlugin plugin) {
         this.plugin = plugin;
+        disableQualityArmoryStandaloneDelivery();
     }
 
     void schedule(Player player) {
         if (player == null || !player.isOnline() || !scheduledPlayers.add(player.getUniqueId())) return;
-        // QualityArmory's default join send is delayed. Register the merged inputs
-        // immediately, then its later setResourcePack() is repaired by the status
-        // event handler below.
+        // Register the merged inputs once. RSPM's own join delivery is the
+        // only permitted player-facing send; no status-event reassertion is used.
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             scheduledPlayers.remove(player.getUniqueId());
             if (player.isOnline()) registerMergedInputs(player);
@@ -86,7 +85,7 @@ final class ResourcePackStackBridge {
                 + "\n" + (mtvUrl == null ? "" : mtvUrl);
         synchronized (this) {
             if (signature.equals(registeredSignature)) {
-                sendMergedPack(player);
+                plugin.getLogger().fine("Resource-pack sources already registered; leaving delivery to ResourcePackManager.");
                 return;
             }
             try {
@@ -121,11 +120,44 @@ final class ResourcePackStackBridge {
                 plugin.getLogger().info("Registered live BetterModel build.zip"
                         + (qualityArmoryUrl == null ? "" : ", QualityArmory")
                         + (mtvUrl == null ? "" : ", MTVehicles")
-                        + " with ResourcePackManager's live watcher; all enabled sources will be merged into one output.");
+                        + " with ResourcePackManager. RSPM is the sole configured delivery owner; Dead Streets will not send or re-send a pack.");
             } catch (ReflectiveOperationException failure) {
                 plugin.getLogger().severe("Could not register the infected model assets with ResourcePackManager: "
                         + rootMessage(failure));
             }
+        }
+    }
+
+    /**
+     * QualityArmory's own sender replaces the server pack stack. Disable that
+     * sender while preserving its URL provider and custom items for the RSPM merge.
+     * Persist the documented settings and also update the live static flags so
+     * the change takes effect immediately without requiring a QA reload.
+     */
+    private void disableQualityArmoryStandaloneDelivery() {
+        Plugin qualityArmory = Bukkit.getPluginManager().getPlugin("QualityArmory");
+        if (qualityArmory == null || !qualityArmory.isEnabled()) return;
+        File configFile = new File(qualityArmory.getDataFolder(), "config.yml");
+        if (configFile.isFile()) {
+            try {
+                YamlConfiguration config = YamlConfiguration.loadConfiguration(configFile);
+                boolean changed = config.getBoolean("useDefaultResourcepack", true)
+                        || config.getBoolean("sendOnJoin", true);
+                config.set("useDefaultResourcepack", false);
+                config.set("sendOnJoin", false);
+                if (changed) config.save(configFile);
+            } catch (Exception failure) {
+                plugin.getLogger().warning("Could not persist QualityArmory standalone-pack disable settings: "
+                        + failure.getMessage());
+            }
+        }
+        try {
+            Class<?> qaMain = Class.forName("me.zombie_striker.qg.QAMain");
+            qaMain.getField("shouldSend").setBoolean(null, false);
+            qaMain.getField("sendOnJoin").setBoolean(null, false);
+            plugin.getLogger().info("Disabled QualityArmory's independent resource-pack sender; its pack URL remains registered as an RSPM merge source.");
+        } catch (ReflectiveOperationException failure) {
+            plugin.getLogger().warning("Could not disable QualityArmory's live standalone sender; verify useDefaultResourcepack=false and sendOnJoin=false in its config.yml. RSPM registration will continue, but a single client pack is not guaranteed.");
         }
     }
 
@@ -165,28 +197,6 @@ final class ResourcePackStackBridge {
             plugin.getLogger().severe("QualityArmory is enabled, but its active player-version pack URL could not be read: "
                     + rootMessage(failure));
             return null;
-        }
-    }
-
-    /**
-     * Called after a replacing pack (notably QualityArmory) reports that it has
-     * loaded. AutoHost uses addResourcePack(), preserving the replacing pack
-     * while layering the merged RSPM output on top. If RSPM is still mixing,
-     * AutoHost queues this player and sends it when the new output is ready.
-     */
-    void reassertMergedPack(Player player) {
-        if (player == null || !player.isOnline() || registeredSignature == null) return;
-        Bukkit.getScheduler().runTask(plugin, () -> sendMergedPack(player));
-    }
-
-    private void sendMergedPack(Player player) {
-        if (!player.isOnline()) return;
-        try {
-            Class<?> autoHost = Class.forName("com.magmaguy.resourcepackmanager.autohost.AutoHost");
-            autoHost.getMethod("sendResourcePack", Player.class).invoke(null, player);
-        } catch (ReflectiveOperationException failure) {
-            plugin.getLogger().warning("Could not ask ResourcePackManager to reapply its merged pack for "
-                    + player.getName() + ": " + rootMessage(failure));
         }
     }
 

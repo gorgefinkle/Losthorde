@@ -213,6 +213,11 @@ final class BetterModelBridge {
     void handleResourcePackStatus(PlayerResourcePackStatusEvent event) {
         Player player = event.getPlayer();
         UUID packId = event.getID();
+        String source = ResourcePackStackBridge.isMergedPack(packId) ? "RSPM_MERGED"
+                : ResourcePackStackBridge.isDirectFallbackPack(packId) ? "DEAD_STREETS_FALLBACK"
+                : ResourcePackStackBridge.isMoonPack(packId) ? "BLOOD_MOON" : "EXTERNAL_PLUGIN_OR_SERVER";
+        plugin.getLogger().info("[ResourcePackTrace] player=" + player.getName()
+                + " packId=" + packId + " status=" + event.getStatus() + " source=" + source);
         if (ResourcePackStackBridge.isMergedPack(packId) || ResourcePackStackBridge.isDirectFallbackPack(packId)) {
             switch (event.getStatus()) {
                 case SUCCESSFULLY_LOADED -> {
@@ -234,12 +239,8 @@ final class BetterModelBridge {
         // put the merged base pack above it, or its temporary sky textures could be hidden.
         if (ResourcePackStackBridge.isMoonPack(packId)) return;
 
-        // QualityArmory uses Player#setResourcePack(), replacing every previously
-        // sent server pack. Once that replacement has loaded, append the merged
-        // RSPM pack again. RSPM's AutoHost queues the send if its new mix is not ready.
-        if (packReady && event.getStatus() == PlayerResourcePackStatusEvent.Status.SUCCESSFULLY_LOADED) {
-            resourcePackStack.reassertMergedPack(player);
-        }
+        // External pack status is diagnostic only. Never resend the merged pack
+        // in response: that creates a pack-reload feedback loop. RSPM owns delivery.
     }
 
     // Pack status belongs to a connection, not a UUID; clear it on reconnect.
@@ -275,10 +276,8 @@ final class BetterModelBridge {
             }
             if (show == null) throw new NoSuchMethodException("Tracker.show(PlatformPlayer)");
             Object result = show.invoke(tracker, platformPlayer);
-            if (Boolean.FALSE.equals(result)) {
-                plugin.getLogger().warning("BetterModel declined to show a tracker to " + player.getName()
-                        + "; check model spawn events and client resource-pack status.");
-            }
+            // Tracker.show() is an unhide operation. false means this viewer was
+            // not hidden; it is not a failed initial spawn or a resource-pack error.
         } catch (ReflectiveOperationException failure) {
             plugin.getLogger().warning("Could not send BetterModel tracker to " + player.getName() + ": " + failure.getMessage());
         }
