@@ -57,6 +57,7 @@ jobs:
                   if animation == "crawl":
                       root = next(group for group in model["groups"] if group["uuid"] == model["outliner"][0]["uuid"])
                       assert root["rotation"] == [-90, 0, 0], "Crawler's custom root geometry must be horizontal; do not rely on vanilla swimming pose"
+                  root = next(group for group in model["groups"] if group["uuid"] == model["outliner"][0]["uuid"])
                   group_by_name = {g["name"]: g for g in model["groups"]}
                   for side in ("left", "right"):
                       shoe_group = group_by_name["shoe_" + side]
