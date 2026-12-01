@@ -32,7 +32,7 @@ jobs:
           import re, json, base64, struct
           from zipfile import ZipFile
 
-          jar_path = "target/DeadStreets_R31.jar"
+          jar_path = "target/DeadStreets_R32.jar"
           with ZipFile(jar_path) as jar:
               names = jar.namelist()
               descriptor = jar.read("plugin.yml").decode("utf-8")
@@ -85,8 +85,8 @@ jobs:
               config = jar.read("config.yml").decode("utf-8")
               assert "target-display:" in config and "update-interval-ticks: 3" in config, "Aimed identity display is missing"
               assert "chat-health-bars:" not in config, "Obsolete chat health bars remain"
-              assert "resource-pack:" in config and "DeadStreets-R31-models.zip" in config, "Integrated BetterModel pack delivery URL is missing"
-              assert "r31-three-way-resource-pack-merge/release-assets/DeadStreets-R31-models.zip" in config, "R31 model pack URL must point at the R31 validation branch"
+              assert "resource-pack:" in config and "DeadStreets-R32-models.zip" in config, "Integrated BetterModel pack delivery URL is missing"
+              assert "r32-single-resource-pack-delivery/release-assets/DeadStreets-R32-models.zip" in config, "R32 model pack URL must point at the R32 validation branch"
           horde = open("src/main/java/dev/deadstreets/paper/HordeManager.java", encoding="utf-8").read()
           warning = open("src/main/java/dev/deadstreets/paper/DeadStreetsPlugin.java", encoding="utf-8").read()
           assert "eta,dist" in horde, "Horde alert does not pass live block distance"
@@ -97,8 +97,10 @@ jobs:
           assert "registerLocalResourcePack" in stack and '"BetterModel/build.zip"' in stack, "RSPM must merge the live BetterModel build, not a stale CI copy"
           assert "registerRemoteResourcePack" in stack and '"QualityArmory"' in stack, "The active QualityArmory client-version pack must be merged too"
           assert '"MTVehicles"' in stack and 'resourcePacks.mtvehicles.url' in stack and '"LOSTLootz"' in stack, "The active MTVehicles pack from LOSTLootz config must be merged as the third source"
-          assert "AutoHost" in stack and "sendResourcePack" in stack, "Merged pack must be re-applied additively after a replacing pack finishes loading"
-          assert "ResourcePackStackBridge.isMergedPack(packId)" in bridge and "reassertMergedPack(player)" in bridge, "Pack-status handling must recognize RSPM and repair later replacing pack sends"
+          assert "sendMergedPack" not in stack and "reassertMergedPack" not in bridge, "Dead Streets must never manually re-send the merged pack; RSPM owns delivery"
+          assert "disableQualityArmoryStandaloneDelivery" in stack and 'config.set("useDefaultResourcepack", false)' in stack and 'config.set("sendOnJoin", false)' in stack, "QualityArmory's independent sender must be disabled while retaining it as an RSPM merge source"
+          assert 'qaMain.getField("shouldSend").setBoolean(null, false)' in stack, "QualityArmory's live standalone-send flag must be disabled immediately"
+          assert "ResourcePackStackBridge.isMergedPack(packId)" in bridge and "[ResourcePackTrace]" in bridge, "Every resource-pack status must be traced by UUID and source"
           assert "hideEntity(" not in bridge, "Do not Bukkit-hide the source mob; this can suppress BetterModel's source spawn lifecycle"
           assert "showToCurrentViewers(tracker, zombie)" in bridge, "BetterModel tracker is not explicitly shown to current viewers"
           assert "candidate.getParameterTypes()[0] == Player.class" in bridge, "BetterModel PlatformPlayer adapter overload must be selected exactly"
@@ -184,7 +186,7 @@ jobs:
       - name: Run Paper 26.2 without optional plugins
         run: |
           mkdir -p plugins
-          cp target/DeadStreets_R31.jar plugins/DeadStreets.jar
+          cp target/DeadStreets_R32.jar plugins/DeadStreets.jar
           test "$(find plugins -maxdepth 1 -type f -name '*.jar' | wc -l)" -eq 1
           echo 'eula=true' > eula.txt
           cat > server.properties <<'EOF'
@@ -210,7 +212,7 @@ jobs:
             wait "$SERVER_PID" 2>/dev/null || true
             exit 1
           fi
-          grep -F 'Dead Streets R31:' logs/latest.log
+          grep -F 'Dead Streets R32:' logs/latest.log
           grep -F 'Native infected smoke test passed' logs/latest.log
           kill -TERM "$SERVER_PID" 2>/dev/null || true
           for attempt in $(seq 1 15); do
@@ -225,7 +227,7 @@ jobs:
       - name: Run Paper 26.2 with BetterModel and validate imported assets
         run: |
           mkdir -p bettermodel-smoke/plugins
-          cp target/DeadStreets_R31.jar bettermodel-smoke/plugins/DeadStreets.jar
+          cp target/DeadStreets_R32.jar bettermodel-smoke/plugins/DeadStreets.jar
           cp bettermodel.jar bettermodel-smoke/plugins/BetterModel.jar
           mkdir -p bettermodel-smoke/plugins/BetterModel
           unzip -p bettermodel.jar config.yml > bettermodel-smoke/plugins/BetterModel/config.yml
@@ -277,36 +279,36 @@ jobs:
       - name: Upload integrated BetterModel pack for inspection
         uses: actions/upload-artifact@v4
         with:
-          name: DeadStreets-R31-integrated-model-pack
+          name: DeadStreets-R32-integrated-model-pack
           path: bettermodel-smoke/plugins/BetterModel/build.zip
           if-no-files-found: error
           retention-days: 30
       - name: Publish integrated BetterModel pack
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/r31-three-way-resource-pack-merge'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/r32-single-resource-pack-delivery'
         run: |
           mkdir -p release-assets
-          cp bettermodel-smoke/plugins/BetterModel/build.zip release-assets/DeadStreets-R31-models.zip
+          cp bettermodel-smoke/plugins/BetterModel/build.zip release-assets/DeadStreets-R32-models.zip
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f release-assets/DeadStreets-R31-models.zip
+          git add -f release-assets/DeadStreets-R32-models.zip
           if ! git diff --cached --quiet; then
-            git commit -m "Publish Dead Streets R31 integrated BetterModel pack"
+            git commit -m "Publish Dead Streets R32 integrated BetterModel pack"
             git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
       - name: Package full source
         run: |
           mkdir -p dist
-          cp target/DeadStreets_R31.jar dist/
-          git archive --format=zip --output=dist/DeadStreets_R31-source.zip HEAD
+          cp target/DeadStreets_R32.jar dist/
+          git archive --format=zip --output=dist/DeadStreets_R32-source.zip HEAD
           # The official vanilla skin is generated before Maven and appended so this is a complete rebuildable source archive.
-          zip -q -g dist/DeadStreets_R31-source.zip src/main/resources/bettermodel/zombie_base.png
+          zip -q -g dist/DeadStreets_R32-source.zip src/main/resources/bettermodel/zombie_base.png
           cd dist
-          zip -q DeadStreets-R31-delivery.zip DeadStreets_R31.jar DeadStreets_R31-source.zip
+          zip -q DeadStreets-R32-delivery.zip DeadStreets_R32.jar DeadStreets_R32-source.zip
           cd ..
       - name: Upload test build
         uses: actions/upload-artifact@v4
         with:
-          name: DeadStreets-R31-test-build
-          path: dist/DeadStreets-R31-delivery.zip
+          name: DeadStreets-R32-test-build
+          path: dist/DeadStreets-R32-delivery.zip
           if-no-files-found: error
           retention-days: 30
