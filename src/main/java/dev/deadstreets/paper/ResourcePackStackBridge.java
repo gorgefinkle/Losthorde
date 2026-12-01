@@ -161,6 +161,10 @@ final class ResourcePackStackBridge {
         return RSPM_PACK_ID.equals(id);
     }
 
+    static boolean isDirectFallbackPack(UUID id) {
+        return DIRECT_FALLBACK_PACK_ID.equals(id);
+    }
+
     static boolean isMoonPack(UUID id) {
         return BLOOD_MOON_PACK_ID.equals(id);
     }
