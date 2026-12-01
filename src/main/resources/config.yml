@@ -61,7 +61,7 @@ models:
     resource-pack:
       enabled: true
       # R31 bundles the official Minecraft 26.2 adult zombie skin under the deadstreets namespace for the custom model UV maps.
-      url: "https://raw.githubusercontent.com/gorgefinkle/Losthorde/r32-single-resource-pack-delivery/release-assets/DeadStreets-R32-models.zip"
+      url: "https://raw.githubusercontent.com/gorgefinkle/Losthorde/r31-three-way-resource-pack-merge/release-assets/DeadStreets-R31-models.zip"
       required: false
 vanilla-mobs:
   # Non-zombie hostile mobs are blocked for every spawn reason except COMMAND and SPAWNER_EGG.
