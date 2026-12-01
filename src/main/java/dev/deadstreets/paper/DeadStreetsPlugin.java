@@ -366,7 +366,7 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
         observeTeleport(event.getPlayer(),event.getPlayer().getLocation());
         if (models != null) {
             Bukkit.getScheduler().runTask(this, () -> models.refreshPlayer(event.getPlayer()));
-            Bukkit.getScheduler().runTaskLater(this, () -> models.sendModelResourcePack(event.getPlayer()), 140L);
+            models.onPlayerJoin(event.getPlayer());
         }
     }
     @EventHandler public void onChunkUnload(ChunkUnloadEvent event) {
