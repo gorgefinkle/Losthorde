@@ -1,4 +1,4 @@
-# Dead Streets R30: BetterModel-native pack injection for client zombie texture inheritance.
+# Dead Streets R31: BetterModel-native pack injection for client zombie texture inheritance.
 blood-moon:
   enabled: true
   # Every N in-game days, the selected night becomes a Blood Moon.
@@ -60,8 +60,8 @@ models:
     # Crawler/Hulk keep their custom geometry and animations; their UV maps use the fixed vanilla adult zombie skin.
     resource-pack:
       enabled: true
-      # R30 bundles the official Minecraft 26.2 adult zombie skin under the deadstreets namespace for the custom model UV maps.
-      url: "https://raw.githubusercontent.com/gorgefinkle/Losthorde/r30-resource-pack-merge-reassertion/release-assets/DeadStreets-R30-models.zip"
+      # R31 bundles the official Minecraft 26.2 adult zombie skin under the deadstreets namespace for the custom model UV maps.
+      url: "https://raw.githubusercontent.com/gorgefinkle/Losthorde/r31-three-way-resource-pack-merge/release-assets/DeadStreets-R31-models.zip"
       required: false
 vanilla-mobs:
   # Non-zombie hostile mobs are blocked for every spawn reason except COMMAND and SPAWNER_EGG.

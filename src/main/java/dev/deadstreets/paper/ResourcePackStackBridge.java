@@ -3,7 +3,9 @@ package dev.deadstreets.paper;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
+import org.bukkit.configuration.file.YamlConfiguration;
 
+import java.io.File;
 import java.lang.reflect.Method;
 import java.util.Set;
 import java.util.UUID;
@@ -52,13 +54,23 @@ final class ResourcePackStackBridge {
 
         Plugin rspm = Bukkit.getPluginManager().getPlugin("ResourcePackManager");
         boolean qaEnabled = Bukkit.getPluginManager().isPluginEnabled("QualityArmory");
+        boolean mtvEnabled = Bukkit.getPluginManager().isPluginEnabled("MTVehicles");
         if (rspm == null || !rspm.isEnabled()) {
-            if (qaEnabled) {
-                plugin.getLogger().severe("QualityArmory replaces the server pack with setResourcePack(), but ResourcePackManager is unavailable; refusing to send a conflicting standalone infected atlas.");
+            if (qaEnabled || mtvEnabled) {
+                plugin.getLogger().severe("QualityArmory and/or MTVehicles is enabled, but ResourcePackManager is unavailable; refusing a partial standalone pack because the three-way merge cannot be guaranteed.");
                 return;
             }
             sendStandaloneFallback(player, modelUrl);
             return;
+        }
+
+        String mtvUrl = null;
+        if (mtvEnabled) {
+            mtvUrl = resolveMtvPackUrl();
+            if (!isHttps(mtvUrl)) {
+                plugin.getLogger().severe("MTVehicles is enabled, but its active pack URL could not be read from plugins/LOSTLootz/config.yml at resourcePacks.mtvehicles.url; refusing to publish an incomplete merge.");
+                return;
+            }
         }
 
         String qualityArmoryUrl = null;
@@ -70,7 +82,8 @@ final class ResourcePackStackBridge {
             }
         }
 
-        String signature = modelUrl + "\n" + (qualityArmoryUrl == null ? "" : qualityArmoryUrl);
+        String signature = modelUrl + "\n" + (qualityArmoryUrl == null ? "" : qualityArmoryUrl)
+                + "\n" + (mtvUrl == null ? "" : mtvUrl);
         synchronized (this) {
             if (signature.equals(registeredSignature)) {
                 sendMergedPack(player);
@@ -98,17 +111,48 @@ final class ResourcePackStackBridge {
                 if (qualityArmoryUrl != null) {
                     registerRemote.invoke(null, "QualityArmory", qualityArmoryUrl, false, false, true, "");
                 }
+                if (mtvUrl != null) {
+                    registerRemote.invoke(null, "MTVehicles", mtvUrl, false, false, true, "");
+                }
                 // Do not call RSPM's reload API here: its reload clears the live
                 // source set. The documented registration API already adds each new
                 // source to the running mixer's watcher, which performs the merge.
                 registeredSignature = signature;
-                plugin.getLogger().info("Registered live BetterModel build.zip and "
-                        + (qualityArmoryUrl == null ? "other configured packs" : "QualityArmory")
-                        + " with ResourcePackManager's live watcher; the merged pack will be delivered after mixing.");
+                plugin.getLogger().info("Registered live BetterModel build.zip"
+                        + (qualityArmoryUrl == null ? "" : ", QualityArmory")
+                        + (mtvUrl == null ? "" : ", MTVehicles")
+                        + " with ResourcePackManager's live watcher; all enabled sources will be merged into one output.");
             } catch (ReflectiveOperationException failure) {
                 plugin.getLogger().severe("Could not register the infected model assets with ResourcePackManager: "
                         + rootMessage(failure));
             }
+        }
+    }
+
+    /**
+     * LOSTLootz owns the configured MTVehicles vendor URL and validates that ZIP
+     * before its own delivery. Read that same active URL so RSPM merges precisely
+     * the vehicle pack configured on this server instead of guessing a CDN path.
+     */
+    private String resolveMtvPackUrl() {
+        Plugin lostLootz = Bukkit.getPluginManager().getPlugin("LOSTLootz");
+        if (lostLootz == null || !lostLootz.isEnabled()) {
+            plugin.getLogger().severe("MTVehicles is enabled but LOSTLootz is unavailable; cannot resolve the active MTVehicles resource-pack URL.");
+            return null;
+        }
+        File configFile = new File(lostLootz.getDataFolder(), "config.yml");
+        if (!configFile.isFile()) {
+            plugin.getLogger().severe("LOSTLootz config.yml is missing; cannot resolve resourcePacks.mtvehicles.url.");
+            return null;
+        }
+        try {
+            String url = YamlConfiguration.loadConfiguration(configFile)
+                    .getString("resourcePacks.mtvehicles.url", "");
+            return url == null ? null : url.trim();
+        } catch (RuntimeException failure) {
+            plugin.getLogger().severe("Could not read the MTVehicles resource-pack URL from LOSTLootz config.yml: "
+                    + failure.getMessage());
+            return null;
         }
     }
 

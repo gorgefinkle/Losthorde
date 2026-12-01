@@ -1,11 +1,11 @@
 name: DeadStreets
-version: R30
+version: R31
 main: dev.deadstreets.paper.DeadStreetsPlugin
 api-version: '26.2'
 author: Dead Streets Project
 description: Persistent zombie populations with custom animated infected inheriting client zombie textures
 load: POSTWORLD
-softdepend: [Metropolis, BetterModel, QualityArmory, ResourcePackManager]
+softdepend: [Metropolis, BetterModel, QualityArmory, MTVehicles, LOSTLootz, ResourcePackManager]
 commands:
   deadstreets:
     description: Dead Streets admin testing and diagnostics
