@@ -31,6 +31,7 @@ final class ResourcePackStackBridge {
     ResourcePackStackBridge(DeadStreetsPlugin plugin) {
         this.plugin = plugin;
         disableQualityArmoryStandaloneDelivery();
+        disableLostLootzStandaloneMtvDelivery();
     }
 
     void schedule(Player player) {
@@ -158,6 +159,31 @@ final class ResourcePackStackBridge {
             plugin.getLogger().info("Disabled QualityArmory's independent resource-pack sender; its pack URL remains registered as an RSPM merge source.");
         } catch (ReflectiveOperationException failure) {
             plugin.getLogger().warning("Could not disable QualityArmory's live standalone sender; verify useDefaultResourcepack=false and sendOnJoin=false in its config.yml. RSPM registration will continue, but a single client pack is not guaranteed.");
+        }
+    }
+
+    /**
+     * LOSTLootz's resourcePacks.mtvehicles.enabled flag controls its separate
+     * additive MTVehicles pack delivery. Turn only that sender off; preserve the
+     * URL so the same ZIP remains registered as an RSPM merge source.
+     */
+    private void disableLostLootzStandaloneMtvDelivery() {
+        Plugin lostLootz = Bukkit.getPluginManager().getPlugin("LOSTLootz");
+        if (lostLootz == null || !lostLootz.isEnabled()) return;
+        File configFile = new File(lostLootz.getDataFolder(), "config.yml");
+        if (!configFile.isFile()) {
+            plugin.getLogger().warning("LOSTLootz config.yml is missing; cannot disable its standalone MTVehicles pack sender.");
+            return;
+        }
+        try {
+            YamlConfiguration config = YamlConfiguration.loadConfiguration(configFile);
+            boolean wasEnabled = config.getBoolean("resourcePacks.mtvehicles.enabled", false);
+            config.set("resourcePacks.mtvehicles.enabled", false);
+            if (wasEnabled) config.save(configFile);
+            plugin.getLogger().info("Disabled LOSTLootz standalone MTVehicles pack delivery while preserving resourcePacks.mtvehicles.url for the RSPM merge.");
+        } catch (Exception failure) {
+            plugin.getLogger().warning("Could not disable LOSTLootz standalone MTVehicles pack delivery: "
+                    + failure.getMessage());
         }
     }
 

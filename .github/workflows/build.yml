@@ -100,6 +100,7 @@ jobs:
           assert "sendMergedPack" not in stack and "reassertMergedPack" not in bridge, "Dead Streets must never manually re-send the merged pack; RSPM owns delivery"
           assert "disableQualityArmoryStandaloneDelivery" in stack and 'config.set("useDefaultResourcepack", false)' in stack and 'config.set("sendOnJoin", false)' in stack, "QualityArmory's independent sender must be disabled while retaining it as an RSPM merge source"
           assert 'qaMain.getField("shouldSend").setBoolean(null, false)' in stack, "QualityArmory's live standalone-send flag must be disabled immediately"
+          assert "disableLostLootzStandaloneMtvDelivery" in stack and 'config.set("resourcePacks.mtvehicles.enabled", false)' in stack, "LOSTLootz's standalone MTVehicles sender must be disabled while preserving the URL as a merge input"
           assert "ResourcePackStackBridge.isMergedPack(packId)" in bridge and "[ResourcePackTrace]" in bridge, "Every resource-pack status must be traced by UUID and source"
           assert "hideEntity(" not in bridge, "Do not Bukkit-hide the source mob; this can suppress BetterModel's source spawn lifecycle"
           assert "showToCurrentViewers(tracker, zombie)" in bridge, "BetterModel tracker is not explicitly shown to current viewers"
