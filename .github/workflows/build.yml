@@ -64,6 +64,8 @@ jobs:
                       leg_group = group_by_name["leg_" + side]
                       assert shoe_group["uuid"] in leg_group["children"], f"{path}: {side} shoe is not parented to its leg"
                       assert shoe_group["uuid"] not in root["children"], f"{path}: {side} shoe should inherit the leg hierarchy"
+                      shoe_element = next(e for e in model["elements"] if e["name"] == "shoe_" + side)
+                      assert shoe_element["origin"] == leg_group["origin"], f"{path}: {side} boot cube origin must match the leg pivot"
                   if animation == "crawl":
                       crawl_anim = next(a for a in model["animations"] if a["name"] == "crawl")
                       for side in ("left", "right"):
