@@ -98,11 +98,13 @@ final class ResourcePackStackBridge {
                 if (qualityArmoryUrl != null) {
                     registerRemote.invoke(null, "QualityArmory", qualityArmoryUrl, false, false, true, "");
                 }
-                api.getMethod("reloadResourcePack").invoke(null);
+                // Do not call RSPM's reload API here: its reload clears the live
+                // source set. The documented registration API already adds each new
+                // source to the running mixer's watcher, which performs the merge.
                 registeredSignature = signature;
                 plugin.getLogger().info("Registered live BetterModel build.zip and "
                         + (qualityArmoryUrl == null ? "other configured packs" : "QualityArmory")
-                        + " with ResourcePackManager; the merged pack will be delivered after mixing.");
+                        + " with ResourcePackManager's live watcher; the merged pack will be delivered after mixing.");
             } catch (ReflectiveOperationException failure) {
                 plugin.getLogger().severe("Could not register the infected model assets with ResourcePackManager: "
                         + rootMessage(failure));
