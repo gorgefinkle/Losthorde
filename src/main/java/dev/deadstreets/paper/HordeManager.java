@@ -1,7 +1,6 @@
 package dev.deadstreets.paper;
 
 import dev.deadstreets.core.DangerRating;
-import dev.deadstreets.core.CompassDirection;
 import dev.deadstreets.core.HordeAlertGate;
 import dev.deadstreets.core.HordeArrivalPolicy;
 import dev.deadstreets.core.HordeState;
@@ -253,10 +252,7 @@ final class HordeManager {
                 }
                 // Shared horde, one alert per nearby player. Gate also ensures closing distance.
                 if(h.population()>0 && alertGate.observe(p.getUniqueId(),h.id(),dist,now)) {
-                    double alertSpeed=Math.max(0.25,plugin.getConfig().getDouble("hordes.virtual-speed-blocks-per-second",1.0));
-                    int eta=(int)Math.min(3600,Math.ceil(dist/alertSpeed));
-                    plugin.showWarning(p,DangerRating.calculate(h.population(),h.temperament()),
-                            CompassDirection.from(p.getLocation().getX(),p.getLocation().getZ(),sourceX,sourceZ),eta,dist);
+                    plugin.showWarning(p,DangerRating.calculate(h.population(),h.temperament()));
                     warningsSent++;
                 }
             }
