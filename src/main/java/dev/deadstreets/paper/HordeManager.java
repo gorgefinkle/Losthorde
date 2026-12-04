@@ -5,6 +5,7 @@ import dev.deadstreets.core.CompassDirection;
 import dev.deadstreets.core.HordeAlertGate;
 import dev.deadstreets.core.HordeArrivalPolicy;
 import dev.deadstreets.core.HordeState;
+import dev.deadstreets.core.HordeGuidance;
 import dev.deadstreets.core.ObservationGuard;
 import dev.deadstreets.core.Temperament;
 import org.bukkit.Bukkit;
@@ -15,6 +16,9 @@ import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.bukkit.boss.BarColor;
+import org.bukkit.boss.BarStyle;
+import org.bukkit.boss.BossBar;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Zombie;
@@ -31,6 +35,7 @@ import java.util.Iterator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.SplittableRandom;
 import java.util.UUID;
@@ -62,6 +67,13 @@ final class HordeManager {
     private final Map<UUID,HashSet<UUID>> loadedPhysical = new HashMap<>();
     private final Map<UUID,Long> nextAmbient = new HashMap<>();
     private final Map<UUID,Long> sprintSound = new HashMap<>();
+    private final Map<UUID,GuidanceTrack> guidanceBars = new HashMap<>();
+    private record HordeTarget(HordeState horde, double x, double z, double distance) {}
+    private static final class GuidanceTrack {
+        final BossBar bar;
+        UUID hordeId;
+        GuidanceTrack(BossBar bar, UUID hordeId) { this.bar=bar; this.hordeId=hordeId; }
+    }
     private HordeAlertGate alertGate;
     private BukkitTask tickTask;
     private long tickNumber;
@@ -99,6 +111,7 @@ final class HordeManager {
         }
         tickets.clear(); inFlight.clear(); retryAfter.clear();
         loadedPhysical.clear(); sprintSound.clear();
+        for (UUID playerId : new ArrayList<>(guidanceBars.keySet())) removeGuidanceBar(playerId);
     }
     int count() {return hordes.size();}
     String status() {
@@ -173,6 +186,8 @@ final class HordeManager {
         double speed=Math.max(0,Math.min(2.0,plugin.getConfig().getDouble("hordes.virtual-speed-blocks-per-second",1.0)));
         long retireAfter=1000L*Math.max(600,plugin.getConfig().getLong("hordes.virtual-retire-after-seconds",1800));
         int budget=availableBudget();
+        Map<UUID,HordeTarget> nearestHordes = new HashMap<>();
+        Map<UUID,HordeTarget> currentlyTrackedHordes = new HashMap<>();
         for(HordeState h:new ArrayList<>(hordes.values())) {
             World w=Bukkit.getWorld(h.worldId());
             if(w==null) continue;
@@ -226,6 +241,16 @@ final class HordeManager {
                         }
                     }
                 }
+                if(h.population()>0) {
+                    UUID playerId=p.getUniqueId();
+                    HordeTarget candidate=new HordeTarget(h,sourceX,sourceZ,dist);
+                    HordeTarget nearest=nearestHordes.get(playerId);
+                    if(nearest==null || dist<nearest.distance()) nearestHordes.put(playerId,candidate);
+                    GuidanceTrack currentTrack=guidanceBars.get(playerId);
+                    if(currentTrack!=null && currentTrack.hordeId.equals(h.id())) {
+                        currentlyTrackedHordes.put(playerId,candidate);
+                    }
+                }
                 // Shared horde, one alert per nearby player. Gate also ensures closing distance.
                 if(h.population()>0 && alertGate.observe(p.getUniqueId(),h.id(),dist,now)) {
                     double alertSpeed=Math.max(0.25,plugin.getConfig().getDouble("hordes.virtual-speed-blocks-per-second",1.0));
@@ -236,6 +261,7 @@ final class HordeManager {
                 }
             }
         }
+        updateGuidanceBars(nearestHordes,currentlyTrackedHordes);
         if(tickNumber%4==0) steerPhysical(now);
         prefetchApproaches(now);
         if(tickNumber%30==0) {alertGate.prune(now);save();}
@@ -559,7 +585,89 @@ final class HordeManager {
             var set=loadedPhysical.get(uuid);if(set!=null)set.remove(z.getUniqueId());
         }catch(IllegalArgumentException ignored){}
     }
-    void forgetPlayer(UUID id) {if(alertGate!=null) alertGate.forget(id);sprintSound.remove(id);}
+    void forgetPlayer(UUID id) {
+        if(alertGate!=null) alertGate.forget(id);
+        sprintSound.remove(id);
+        removeGuidanceBar(id);
+    }
+
+    private void updateGuidanceBars(Map<UUID,HordeTarget> nearest, Map<UUID,HordeTarget> currentTargets) {
+        if(!enabled()) {
+            for(UUID playerId:new ArrayList<>(guidanceBars.keySet())) removeGuidanceBar(playerId);
+            return;
+        }
+        int trackingRange=Math.max(128,Math.min(2048,plugin.getConfig().getInt("hordes.guidance-range",512)));
+        double switchHysteresis=Math.max(0,Math.min(128,plugin.getConfig().getDouble("hordes.guidance-switch-hysteresis-blocks",40)));
+        double speed=Math.max(0.25,Math.min(2.0,plugin.getConfig().getDouble("hordes.virtual-speed-blocks-per-second",1.0)));
+        for(Player player:Bukkit.getOnlinePlayers()) {
+            UUID playerId=player.getUniqueId();
+            HordeTarget target=nearest.get(playerId);
+            HordeTarget current=currentTargets.get(playerId);
+            // Keep the current group until another horde is meaningfully closer;
+            // this avoids the guidance needle swapping back and forth between groups.
+            if(current!=null && (target==null || current.distance()<=target.distance()+switchHysteresis)) target=current;
+            if(target==null || target.distance()>trackingRange || target.horde().population()<=0) {
+                removeGuidanceBar(playerId);
+                continue;
+            }
+            GuidanceTrack track=guidanceBars.get(playerId);
+            if(track==null) {
+                BossBar bar=Bukkit.createBossBar("",BarColor.GREEN,BarStyle.SEGMENTED_20);
+                bar.setVisible(true);
+                track=new GuidanceTrack(bar,target.horde().id());
+                guidanceBars.put(playerId,track);
+                bar.addPlayer(player);
+            } else if(track.bar.getPlayers().stream().noneMatch(viewer->viewer.getUniqueId().equals(playerId))) {
+                track.bar.addPlayer(player);
+            }
+            track.hordeId=target.horde().id();
+
+            Location at=player.getLocation();
+            int sector=HordeGuidance.relativeSector(at.getYaw(),target.x()-at.getX(),target.z()-at.getZ());
+            String strip=guidanceStrip(sector);
+            DangerRating rating=DangerRating.calculate(target.horde().population(),target.horde().temperament());
+            BarColor color=switch(rating.level()) {
+                case LOW -> BarColor.GREEN;
+                case MODERATE -> BarColor.YELLOW;
+                case HIGH -> BarColor.PINK;
+                case EXTREME -> BarColor.RED;
+            };
+            int distance=(int)Math.round(target.distance());
+            int eta=(int)Math.min(3600,Math.ceil(target.distance()/speed));
+            String title=ChatColor.DARK_RED+"HORDE"
+                    +ChatColor.DARK_GRAY+"  ["+strip+ChatColor.DARK_GRAY+"]"
+                    +ChatColor.GRAY+"  |  "+ChatColor.WHITE+distance+" BLOCKS"
+                    +ChatColor.GRAY+"  |  POP "+ChatColor.WHITE+target.horde().population()
+                    +ChatColor.GRAY+"  |  ETA "+ChatColor.WHITE+formatGuidanceEta(eta);
+            track.bar.setTitle(title);
+            track.bar.setColor(color);
+            track.bar.setProgress(HordeGuidance.distanceProgress(target.distance(),trackingRange));
+        }
+        for(UUID playerId:new ArrayList<>(guidanceBars.keySet())) {
+            if(Bukkit.getPlayer(playerId)==null) removeGuidanceBar(playerId);
+        }
+    }
+
+    private static String guidanceStrip(int activeSector) {
+        StringBuilder out=new StringBuilder();
+        for(int i=0;i<8;i++) {
+            if(i>0) out.append(ChatColor.DARK_GRAY).append(" | ");
+            String label=HordeGuidance.sectorLabel(i);
+            if(i==activeSector) out.append(ChatColor.GOLD).append(ChatColor.BOLD).append("»").append(label).append("«");
+            else out.append(ChatColor.GRAY).append(label);
+        }
+        return out.toString();
+    }
+
+    private static String formatGuidanceEta(int seconds) {
+        int safe=Math.max(0,seconds);
+        return String.format(Locale.ROOT,"%d:%02d",safe/60,safe%60);
+    }
+
+    private void removeGuidanceBar(UUID playerId) {
+        GuidanceTrack track=guidanceBars.remove(playerId);
+        if(track!=null) track.bar.removeAll();
+    }
     boolean sprintSoundDue(UUID id,long now) {
         if(!enabled())return false;
         long prev=sprintSound.getOrDefault(id,0L);
