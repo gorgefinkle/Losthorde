@@ -134,8 +134,8 @@ jobs:
           assert "WalkerQuotaPolicy.allowHordeAdmission" in walker_budget and "WalkerQuotaPolicy.allowOrdinaryAdmission" in walker_budget, "Horde priority must bypass only the ordinary quota while retaining durable accounting"
           assert "ABSOLUTE_LIMIT" in quota_policy and "arrival-materializations-per-second" in horde, "Horde arrival must have a bounded priority burst and a hard safety ceiling"
           assert "h.undoMaterialized()" in horde and "plugin.budget().rollback()" in horde, "Failed horde state persistence must restore the pending member and reservation"
-          assert "arrival-materializations-per-second: 64" in open("src/main/resources/config.yml", encoding="utf-8"), "Default horde arrival burst must be 64 members per second"
-          assert "arrival-materializations-per-chunk: 16" in open("src/main/resources/config.yml", encoding="utf-8"), "Default horde arrival chunk burst must be 16 members"
+          assert "arrival-materializations-per-second: 64" in open("src/main/resources/config.yml", encoding="utf-8").read(), "Default horde arrival burst must be 64 members per second"
+          assert "arrival-materializations-per-chunk: 16" in open("src/main/resources/config.yml", encoding="utf-8").read(), "Default horde arrival chunk burst must be 16 members"
           
           assert "ClientboundTrackedWaypointPacket" in waypoint_packets and "addWaypointPosition" in waypoint_packets and "updateWaypointPosition" in waypoint_packets and "removeWaypoint" in waypoint_packets, "Native packet bridge must send real position TRACK/UPDATE/UNTRACK operations"
           assert "net.minecraft.core.Vec3i" in waypoint_packets and "getConnection(handle)" in waypoint_packets and "send.invoke(connection, packet)" in waypoint_packets, "Waypoint packets must be sent to each player's connection directly"
