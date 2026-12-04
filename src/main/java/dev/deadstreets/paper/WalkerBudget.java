@@ -1,5 +1,6 @@
 package dev.deadstreets.paper;
 
+import dev.deadstreets.core.WalkerQuotaPolicy;
 import org.bukkit.Bukkit;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Zombie;
@@ -22,6 +23,7 @@ final class WalkerBudget {
     private final NamespacedKey counted;
     private int reserved;
     private long denied;
+    private long hordePriorityAdmissions;
     private boolean healthy = true;
     WalkerBudget(DeadStreetsPlugin plugin) {
         this.plugin = plugin;
@@ -29,6 +31,7 @@ final class WalkerBudget {
     }
     int reserved() { return reserved; }
     long denied() { return denied; }
+    long hordePriorityAdmissions() { return hordePriorityAdmissions; }
     int maximum() { return Math.max(32, Math.min(100_000, plugin.getConfig().getInt("zombies.max-total-managed-walkers", 1800))); }
     private Path path() { return plugin.getDataFolder().toPath().resolve("walker-budget-v1.txt"); }
     void load() {
@@ -70,9 +73,22 @@ final class WalkerBudget {
         // Developer force-through test spawns bypass quota and persistence admission.
         // They are deliberately not tagged/accounted, so they cannot corrupt the durable count.
         if (force) return true;
-        if(!healthy || reserved>=maximum()) {denied++; return false;}
+        if(!WalkerQuotaPolicy.allowOrdinaryAdmission(reserved,maximum(),healthy)) {denied++; return false;}
         reserved++;
         if(!save()) {reserved--; healthy=false;denied++;return false;}
+        return true;
+    }
+    /**
+     * Existing migrating hordes have priority over ordinary population/spawner admissions.
+     * This still persists and counts every member in the shared ledger; deaths release the
+     * reservation through the same quota tag. The configured ordinary cap is not bypassed
+     * for any other spawn source.
+     */
+    boolean reserveHorde() {
+        if(!WalkerQuotaPolicy.allowHordeAdmission(reserved,healthy)) {denied++; return false;}
+        reserved++;
+        if(!save()) {reserved--;healthy=false;denied++;return false;}
+        hordePriorityAdmissions++;
         return true;
     }
     void tag(Zombie z) { z.getPersistentDataContainer().set(counted,PersistentDataType.BYTE,(byte)1); }
