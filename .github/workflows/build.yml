@@ -116,7 +116,7 @@ jobs:
           assert "locatorMemberId" in horde_state and "locatorMemberId" in horde_state[horde_state.index("public String save()"):], "Horde state must persist its single locator entity UUID"
           assert "Attribute.WAYPOINT_TRANSMIT_RANGE" in horde, "Horde waypoint must use Minecraft's native waypoint transmit-range attribute"
           assert "hordeLocatorTag" in horde and "ensureLocatorMember(h, zombie)" in horde, "Each horde must designate one existing zombie as its native locator waypoint"
-          assert "horde.locatorMemberId()" in horde and "clearLocatorTransmitter(zombie)" in horde, "Locator marker must survive reloads without turning every horde zombie into a dot"
+          assert "h.locatorMemberId()" in horde and "clearLocatorTransmitter(zombie)" in horde, "Locator marker must survive reloads without turning every horde zombie into a dot"
           assert 'hordes.locator.transmit-range' in horde and "locatorTransmitRange()" in horde, "Horde waypoint transmission range must be configurable"
           warning_method = warning.split("public void showWarning", 1)[1].split(chr(10) + "    }", 1)[0]
           assert "The vanilla Player Locator Bar waypoint" in warning_method and "showTitleNotice" not in warning_method, "Horde bearing must use the XP locator marker, not a title overlay"
