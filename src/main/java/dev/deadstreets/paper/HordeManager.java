@@ -152,7 +152,8 @@ final class HordeManager {
         long second = System.currentTimeMillis()/1000L;
         if (second != budgetSecond) {
             budgetSecond = second;
-            remainingMaterializationBudget = Math.max(1,Math.min(50,plugin.getConfig().getInt("hordes.max-materializations-per-second",8)));
+            remainingMaterializationBudget = Math.max(1,Math.min(256,
+                    plugin.getConfig().getInt("hordes.arrival-materializations-per-second",64)));
         }
         return remainingMaterializationBudget;
     }
@@ -202,20 +203,20 @@ final class HordeManager {
             double step=Math.max(0,Math.min(2.0,speed))*1.0;
             double nx=h.x()+Math.cos(direction)*step,nz=h.z()+Math.sin(direction)*step;
             if(HordeArrivalPolicy.advanceVirtual(observation.protectedPoint(w.getUID(),nx,nz,now))) h.advance(now,speed);
-            boolean nearBoundary=observation.protectedPoint(w.getUID(),
-                h.x()+Math.cos(h.desiredHeading(now))*24,
-                h.z()+Math.sin(h.desiredHeading(now))*24,now);
-            if(h.pending()>0 && budget>0 && nearSomePlayer(w,h.x(),h.z(),HordeArrivalPolicy.MATERIALIZATION_NEAR_PLAYER)
-                    && nearBoundary) {
-                // For chunks already loaded, don't spawn inside any player's observation buffer.
-                // Newly loading chunks have their own, earlier activation hook below.
+            boolean atArrivalBoundary=atArrivalBoundary(w,h,now);
+            if(h.pending()>0 && budget>0 && HordeArrivalPolicy.eligibleMaterialization(
+                    nearestPlayerDistance(w,h.x(),h.z()),true,atArrivalBoundary)) {
+                // This is an EXISTING horde reaching a player, not a new ambient spawn.
+                // Materialize in already-loaded chunks even if the player can see them.
                 int cx=(int)Math.floor(h.x())>>4,cz=(int)Math.floor(h.z())>>4;
                 for(int dx=-2;dx<=2 && budget>0 && h.pending()>0;dx++)
                     for(int dz=-2;dz<=2 && budget>0 && h.pending()>0;dz++) {
                         if(!w.isChunkLoaded(cx+dx,cz+dz)) continue;
                         Chunk c=w.getChunkAt(cx+dx,cz+dz);
-                        if(!safeToMaterialize(c,false)) {blockedVisible++;continue;}
-                        budget-=materialize(h,c,Math.min(3,budget),false);
+                        if(!HordeArrivalPolicy.eligibleMaterialization(
+                                nearestPlayerDistance(w,h.x(),h.z()),
+                                c.isLoaded() && c.isEntitiesLoaded(),atArrivalBoundary))continue;
+                        budget-=materialize(h,c,Math.min(16,budget),false);
                     }
             }
             for(Player p:w.getPlayers()) {
@@ -389,40 +390,40 @@ final class HordeManager {
             if(dx*dx+dz*dz<=radius*radius) return true;}
         return false;
     }
+    private double nearestPlayerDistance(World w,double x,double z) {
+        double nearest=Double.POSITIVE_INFINITY;
+        for(Player p:w.getPlayers()) {
+            double dx=p.getLocation().getX()-x,dz=p.getLocation().getZ()-z;
+            nearest=Math.min(nearest,Math.hypot(dx,dz));
+        }
+        return nearest;
+    }
+    private boolean atArrivalBoundary(World w,HordeState h,long now) {
+        double angle=h.desiredHeading(now);
+        return observation.protectedPoint(w.getUID(),
+                h.x()+Math.cos(angle)*24,h.z()+Math.sin(angle)*24,now);
+    }
     void onChunkLoad(Chunk chunk) {
-        if(!enabled() || !chunk.isEntitiesLoaded()) return;
-        if(!safeToMaterialize(chunk,true)) return;
+        if(!enabled() || !chunk.isLoaded() || !chunk.isEntitiesLoaded()) return;
         World w=chunk.getWorld();
-        int budget=Math.min(availableBudget(),Math.max(1,Math.min(8,plugin.getConfig().getInt("hordes.max-materializations-per-chunk",4))));
+        long now=System.currentTimeMillis();
+        int budget=Math.min(availableBudget(),Math.max(1,Math.min(32,
+                plugin.getConfig().getInt("hordes.arrival-materializations-per-chunk",16))));
         for(HordeState h:new ArrayList<>(hordes.values())) {
             if(budget<=0)break;
             if(!h.worldId().equals(w.getUID()) || h.pending()<=0)continue;
             double dx=h.x()-(chunk.getX()*16+8.0),dz=h.z()-(chunk.getZ()*16+8.0);
             if(dx*dx+dz*dz>48*48)continue;
-            if(!nearSomePlayer(w,h.x(),h.z(),HordeArrivalPolicy.MATERIALIZATION_NEAR_PLAYER)) continue;
-            double angle=h.desiredHeading(System.currentTimeMillis());
-            if(!observation.protectedPoint(w.getUID(),h.x()+Math.cos(angle)*24,
-                    h.z()+Math.sin(angle)*24,System.currentTimeMillis()))continue;
-            budget-=materialize(h,chunk,Math.min(3,budget),true);
+            boolean atBoundary=atArrivalBoundary(w,h,now);
+            if(!HordeArrivalPolicy.eligibleMaterialization(nearestPlayerDistance(w,h.x(),h.z()),
+                    chunk.isLoaded() && chunk.isEntitiesLoaded(),atBoundary))continue;
+            budget-=materialize(h,chunk,Math.min(16,budget),true);
         }
     }
     private void recordObservers(World w,long now) {plugin.recordObservers(w,now);}
     void observeTeleport(Player player,Location destination) {
         if(!enabled() || destination==null || destination.getWorld()==null)return;
         plugin.observeTeleport(player,destination);
-    }
-    private boolean safeToMaterialize(Chunk chunk,boolean fromLoad) {
-        if(!chunk.isEntitiesLoaded() || !chunk.getPlayersSeeingChunk().isEmpty()) return false;
-        World w=chunk.getWorld();
-        long now=System.currentTimeMillis();
-        plugin.recordObservers(w,now);
-        if(!plugin.isUnobserved(chunk)) {
-            rejectedUnobserved++;
-            return false;
-        }
-        // Both naturally loaded and prepared chunks use the SAME conservative rule.
-        // A chunk load callback alone does not prove that all players have not seen it.
-        return true;
     }
 
     /**
@@ -536,10 +537,10 @@ final class HordeManager {
     }
 
     private int materialize(HordeState h,Chunk c,int cap,boolean fromLoad) {
-        int made=0;
-        if (availableBudget()<=0 || !safeToMaterialize(c,fromLoad)) return 0;
+        int processed=0;
+        if (availableBudget()<=0 || !c.isLoaded() || !c.isEntitiesLoaded()) return 0;
         World w=c.getWorld();
-        int count=Math.min(Math.min(cap,h.pending()),5);
+        int count=Math.min(Math.min(cap,h.pending()),16);
         for(int i=0;i<count;i++) {
             boolean success=false;
             for(int attempt=0;attempt<12;attempt++) {
@@ -549,12 +550,21 @@ final class HordeManager {
                 Block feet=w.getBlockAt(x,y,z),head=w.getBlockAt(x,y+1,z),floor=w.getBlockAt(x,y-1,z);
                 if(!feet.isPassable() || !head.isPassable() || feet.isLiquid() || head.isLiquid()
                     || !floor.getType().isSolid() || floor.getType()==Material.MAGMA_BLOCK)continue;
-                if(!safeToMaterialize(c,fromLoad)) return made;
-                if(!plugin.budget().reserve())return made;
+                // Only already-loaded chunks are eligible. Player visibility is intentionally
+                // NOT checked: this is an existing horde arriving at its destination.
+                if(!c.isLoaded() || !c.isEntitiesLoaded()) return processed;
+                if(!plugin.budget().reserveHorde())return processed;
                 // Write-ahead debit: if the process dies while Paper writes its entity region,
                 // the ordinal remains consumed rather than resurrecting a duplicate walker.
                 h.materialized();
-                if(!save())return made;
+                if(!save()) {
+                    h.undoMaterialized();
+                    plugin.budget().rollback();
+                    return processed;
+                }
+                // The admission consumes burst budget even if Paper throws after accepting it.
+                processed++;
+                remainingMaterializationBudget--;
                 try {
                     Zombie zombie=w.spawn(new Location(w,x+0.5,y,z+0.5),Zombie.class,created -> {
                         plugin.markHordeWalker(created);
@@ -562,7 +572,7 @@ final class HordeManager {
                         created.getPersistentDataContainer().set(hordeTag,PersistentDataType.STRING,h.id().toString());
                     });
                     loadedPhysical.computeIfAbsent(h.id(),ignore->new HashSet<>()).add(zombie.getUniqueId());
-                    made++;spawnedPhysical++;remainingMaterializationBudget--;success=true;
+                    spawnedPhysical++;success=true;
                 } catch(RuntimeException ex) {
                     // Fail closed if a Java-side error occurs after the entity may have been
                     // created: a lost slot is safer than a second zombie for the same ordinal.
@@ -572,8 +582,7 @@ final class HordeManager {
             }
             if(!success) {missingGround++;break;}
         }
-        if(made>0) save(); // record decrement promptly; physical entity persistence is managed by Paper
-        return made;
+        return processed;
     }
     /** Absorb a nearby scraggler into the shared population without spawning or teleporting it. */
     boolean absorbScraggler(Zombie zombie) {
