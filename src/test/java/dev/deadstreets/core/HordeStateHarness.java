@@ -6,6 +6,10 @@ import java.util.UUID;
 public final class HordeStateHarness {
     private static int checks;
     private static void check(boolean yes) {checks++;if(!yes)throw new AssertionError("Failed horde probe #"+checks);}
+    private static void check(boolean yes, String message) {
+        checks++;
+        if(!yes)throw new AssertionError("Failed horde probe #"+checks+": "+message);
+    }
     public static void main(String[] args) {
         UUID id=UUID.randomUUID(),world=UUID.randomUUID();
         HordeState docile=new HordeState(id,world,20,Temperament.DOCILE,0,0,0,1_000L);
