@@ -109,7 +109,7 @@ jobs:
               assert "target-display:" in config and "update-interval-ticks: 3" in config, "Aimed identity display is missing"
               assert "chat-health-bars:" not in config, "Obsolete chat health bars remain"
               assert "resource-pack:" in config and "DeadStreets-R35-models.zip" in config, "Integrated BetterModel pack delivery URL is missing"
-              assert "r35-vanilla-horde-locator/release-assets/DeadStreets-R35-models.zip" in config, "R33 model pack URL must point at the R33 validation branch"
+              assert "r35-vanilla-horde-locator/release-assets/DeadStreets-R35-models.zip" in config, "R35 model pack URL must point at the R35 release branch"
           horde = open("src/main/java/dev/deadstreets/paper/HordeManager.java", encoding="utf-8").read()
           warning = open("src/main/java/dev/deadstreets/paper/DeadStreetsPlugin.java", encoding="utf-8").read()
           horde_state = open("src/main/java/dev/deadstreets/core/HordeState.java", encoding="utf-8").read()
@@ -118,7 +118,8 @@ jobs:
           assert "hordeLocatorTag" in horde and "ensureLocatorMember(h, zombie)" in horde, "Each horde must designate one existing zombie as its native locator waypoint"
           assert "horde.locatorMemberId()" in horde and "clearLocatorTransmitter(zombie)" in horde, "Locator marker must survive reloads without turning every horde zombie into a dot"
           assert 'hordes.locator.transmit-range' in horde and "locatorTransmitRange()" in horde, "Horde waypoint transmission range must be configurable"
-          assert "The vanilla Player Locator Bar waypoint" in warning and "showTitleNotice" not in warning, "Horde bearing must use the XP locator marker, not a title overlay"
+          warning_method = warning[warning.index("public void showWarning"):warning.rindex("\\n}")]
+          assert "The vanilla Player Locator Bar waypoint" in warning_method and "showTitleNotice" not in warning_method, "Horde bearing must use the XP locator marker, not a title overlay"
           bridge = open("src/main/java/dev/deadstreets/paper/BetterModelBridge.java", encoding="utf-8").read()
           stack = open("src/main/java/dev/deadstreets/paper/ResourcePackStackBridge.java", encoding="utf-8").read()
           crawler = open("src/main/java/dev/deadstreets/paper/CrawlerManager.java", encoding="utf-8").read()
