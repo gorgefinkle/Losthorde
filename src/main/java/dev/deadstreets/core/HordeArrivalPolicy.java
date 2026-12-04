@@ -25,6 +25,11 @@ public final class HordeArrivalPolicy {
                 && atArrivalBoundary;
     }
 
+    /** Keep the virtual anchor outside the current observation envelope. */
+    public static boolean advanceVirtual(boolean nextPositionProtected) {
+        return !nextPositionProtected;
+    }
+
     public static boolean steerPhysical(double nearestPlayerDistance) {
         return Double.isFinite(nearestPlayerDistance)
                 && nearestPlayerDistance >= 0
