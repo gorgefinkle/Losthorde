@@ -15,6 +15,8 @@ import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Zombie;
@@ -46,6 +48,7 @@ import java.util.UUID;
 final class HordeManager {
     private final DeadStreetsPlugin plugin;
     private final NamespacedKey hordeTag;
+    private final NamespacedKey hordeLocatorTag;
     private final SplittableRandom random = new SplittableRandom();
     private final ObservationGuard observation;
     private record ChunkKey(UUID worldId, int cx, int cz) {}
@@ -77,6 +80,7 @@ final class HordeManager {
         this.plugin=plugin;
         this.observation=plugin.observation();
         this.hordeTag = new NamespacedKey(plugin,"horde_id");
+        this.hordeLocatorTag = new NamespacedKey(plugin,"horde_locator");
     }
     boolean enabled() {return plugin.getConfig().getBoolean("hordes.enabled",false);}
     void start() {
@@ -490,6 +494,7 @@ final class HordeManager {
                         created.getPersistentDataContainer().set(hordeTag,PersistentDataType.STRING,h.id().toString());
                     });
                     loadedPhysical.computeIfAbsent(h.id(),ignore->new HashSet<>()).add(zombie.getUniqueId());
+                    ensureLocatorMember(h, zombie);
                     made++;spawnedPhysical++;remainingMaterializationBudget--;success=true;
                 } catch(RuntimeException ex) {
                     // Fail closed if a Java-side error occurs after the entity may have been
@@ -525,6 +530,7 @@ final class HordeManager {
         zombie.getPersistentDataContainer().remove(plugin.scragglerTag());
         zombie.getPersistentDataContainer().set(hordeTag,PersistentDataType.STRING,nearest.id().toString());
         loadedPhysical.computeIfAbsent(nearest.id(),ignored->new HashSet<>()).add(zombie.getUniqueId());
+        ensureLocatorMember(nearest, zombie);
         save();return true;
     }
     void onEntitiesLoad(Chunk chunk) {
@@ -533,8 +539,25 @@ final class HordeManager {
             if(!(e instanceof Zombie z))continue;
             String id=z.getPersistentDataContainer().get(hordeTag,PersistentDataType.STRING);
             if(id==null)continue;
-            try {UUID uuid=UUID.fromString(id);
-                if(hordes.containsKey(uuid))loadedPhysical.computeIfAbsent(uuid,k->new HashSet<>()).add(z.getUniqueId());
+            try {
+                UUID uuid=UUID.fromString(id);
+                HordeState h=hordes.get(uuid);
+                if(h!=null) {
+                    loadedPhysical.computeIfAbsent(uuid,k->new HashSet<>()).add(z.getUniqueId());
+                    if(z.getPersistentDataContainer().has(hordeLocatorTag,PersistentDataType.BYTE)) {
+                        UUID savedLeader=h.locatorMemberId();
+                        if(savedLeader==null || savedLeader.equals(z.getUniqueId())) {
+                            h.locatorMemberId(z.getUniqueId());
+                            applyLocatorTransmitRange(z);
+                        } else {
+                            clearLocatorTransmitter(z);
+                        }
+                    } else if(z.getUniqueId().equals(h.locatorMemberId())) {
+                        applyLocatorTransmitter(z);
+                    } else if(h.locatorMemberId()==null) {
+                        ensureLocatorMember(h,z);
+                    }
+                }
             } catch(IllegalArgumentException ignored){}
         }
     }
@@ -555,10 +578,75 @@ final class HordeManager {
         try {
             UUID uuid=UUID.fromString(id);
             HordeState h=hordes.get(uuid);
-            if(h!=null) {h.died(); if(h.empty()){hordes.remove(uuid);loadedPhysical.remove(uuid);lastInterest.remove(uuid);}save();}
-            var set=loadedPhysical.get(uuid);if(set!=null)set.remove(z.getUniqueId());
+            var set=loadedPhysical.get(uuid);
+            if(set!=null)set.remove(z.getUniqueId());
+            if(h!=null) {
+                boolean wasLocator=z.getUniqueId().equals(h.locatorMemberId());
+                h.died();
+                if(wasLocator) h.locatorMemberId(null);
+                if(h.empty()) {
+                    hordes.remove(uuid);
+                    loadedPhysical.remove(uuid);
+                    lastInterest.remove(uuid);
+                } else if(wasLocator) {
+                    promoteLocatorMember(h);
+                }
+                save();
+            }
         }catch(IllegalArgumentException ignored){}
     }
+    private double locatorTransmitRange() {
+        if(!plugin.getConfig().getBoolean("hordes.locator.enabled",true)) return 0.0;
+        return Math.max(1.0,Math.min(60_000_000.0,
+                plugin.getConfig().getDouble("hordes.locator.transmit-range",512.0)));
+    }
+
+    /**
+     * Publish exactly one real horde member as this group's native Player Locator Bar waypoint.
+     * The persistent entity UUID is stored in HordeState so chunk unloads/restarts do not
+     * promote every newly loaded zombie into another dot.
+     */
+    private void ensureLocatorMember(HordeState h, Zombie zombie) {
+        if(h==null || zombie==null || !zombie.isValid()) return;
+        UUID leader=h.locatorMemberId();
+        if(leader!=null && !leader.equals(zombie.getUniqueId())) {
+            clearLocatorTransmitter(zombie);
+            return;
+        }
+        if(leader==null) h.locatorMemberId(zombie.getUniqueId());
+        zombie.getPersistentDataContainer().set(hordeLocatorTag,PersistentDataType.BYTE,(byte)1);
+        applyLocatorTransmitRange(zombie);
+    }
+
+    private void applyLocatorTransmitRange(Zombie zombie) {
+        AttributeInstance attribute=zombie.getAttribute(Attribute.WAYPOINT_TRANSMIT_RANGE);
+        if(attribute==null) {
+            plugin.getLogger().warning("Horde waypoint member lacks minecraft:waypoint_transmit_range; vanilla locator marker unavailable.");
+            return;
+        }
+        attribute.setBaseValue(locatorTransmitRange());
+    }
+
+    private void clearLocatorTransmitter(Zombie zombie) {
+        zombie.getPersistentDataContainer().remove(hordeLocatorTag);
+        AttributeInstance attribute=zombie.getAttribute(Attribute.WAYPOINT_TRANSMIT_RANGE);
+        if(attribute!=null) attribute.setBaseValue(0.0);
+    }
+
+    private void promoteLocatorMember(HordeState h) {
+        if(h==null || h.empty() || h.locatorMemberId()!=null) return;
+        var members=loadedPhysical.get(h.id());
+        if(members==null || members.isEmpty()) return;
+        for(UUID entityId:new ArrayList<>(members)) {
+            Entity entity=Bukkit.getEntity(entityId);
+            if(entity instanceof Zombie zombie && zombie.isValid()
+                    && h.id().toString().equals(zombie.getPersistentDataContainer().get(hordeTag,PersistentDataType.STRING))) {
+                ensureLocatorMember(h,zombie);
+                return;
+            }
+        }
+    }
+
     void forgetPlayer(UUID id) {if(alertGate!=null) alertGate.forget(id);sprintSound.remove(id);}
     boolean sprintSoundDue(UUID id,long now) {
         if(!enabled())return false;
