@@ -1,4 +1,4 @@
-# Dead Streets R33: revised infected geometry and synchronized model rigs for client zombie texture inheritance.
+# Dead Streets R34: horde guidance BossBar with relative bearing ticks and range segments; R33 infected models retained.
 blood-moon:
   enabled: true
   # Every N in-game days, the selected night becomes a Blood Moon.
@@ -60,8 +60,8 @@ models:
     # Crawler/Hulk keep their custom geometry and animations; their UV maps use the fixed vanilla adult zombie skin.
     resource-pack:
       enabled: true
-      # R33 bundles the official Minecraft 26.2 adult zombie skin under the deadstreets namespace for the custom model UV maps.
-      url: "https://raw.githubusercontent.com/gorgefinkle/Losthorde/r33-infected-model-rework/release-assets/DeadStreets-R33-models.zip"
+      # The R33 model archive bundles the official Minecraft 26.2 adult zombie skin under the deadstreets namespace.
+      url: "https://raw.githubusercontent.com/gorgefinkle/Losthorde/r34-horde-guidance-bossbar/release-assets/DeadStreets-R34-models.zip"
       required: false
 vanilla-mobs:
   # Non-zombie hostile mobs are blocked for every spawn reason except COMMAND and SPAWNER_EGG.
@@ -134,6 +134,10 @@ hordes:
   max-materializations-per-chunk: 6
   warning-distance: 150
   warning-reset-seconds: 240
+  # Show the nearest active horde with an eight-way player-relative guidance ribbon.
+  # The 20 BossBar segments fill as the horde approaches the player.
+  guidance-range: 512
+  guidance-switch-hysteresis-blocks: 40
   # Local pathfinder steering toward the horde migration heading (not player homing).
   max-navigation-goals-per-4s: 24
   # Bounded preparation of ALREADY GENERATED chunks, including travel corridors.
