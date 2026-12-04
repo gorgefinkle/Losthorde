@@ -14,12 +14,18 @@ public final class HordeStateHarness {
         check(!docile.hear(75,0,2.5,2_000L));
         docile.advance(3_000L,1.0);
         check(docile.x()>0 && docile.x()<=2);
+        UUID locator=UUID.randomUUID();
+        docile.locatorMemberId(locator);
         String saved=docile.save();
         HordeState restored=HordeState.restore(saved);
+        check(locator.equals(restored.locatorMemberId()));
         check(restored.id().equals(docile.id()));
         check(restored.worldId().equals(world));
         check(restored.population()==20 && restored.pending()==20);
         check(restored.temperament()==Temperament.DOCILE);
+        String legacyRecord=docile.save().substring(0,docile.save().lastIndexOf('|'));
+        HordeState legacyRestored=HordeState.restore(legacyRecord);
+        check(legacyRestored.locatorMemberId()==null); // R33 and older 12-field records remain readable.
         double pos=restored.x();
         restored.advance(10_000_000L,0.75);
         check(restored.x()-pos<3.76); // downtime is capped to five simulated seconds
