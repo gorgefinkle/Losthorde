@@ -1,4 +1,4 @@
-# Horde locator and materialization (R37)
+# Horde locator and materialization (R38)
 
 Dead Streets sends native Minecraft position-waypoint packets to the vanilla Player Locator Bar above the XP bar. Each dot represents one shared horde, never an individual nearby zombie.
 
@@ -14,9 +14,11 @@ Dead Streets sends native Minecraft position-waypoint packets to the vanilla Pla
 
 ## Materialization
 
-Virtual hordes stop their abstract migration before entering the shared player-observation area. To make physical zombies available at that boundary, the prefetch corridor now includes already-generated chunks just behind the horde anchor, on the unobserved side. Materialization still checks both actual chunk viewers and the recent shared observation guard; watched chunks are never spawn locations. Physical zombies then move naturally through the observed area.
+A newly created horde still starts at a suitably distant, unobserved location. Its virtual migration advances toward the player's observation boundary. **When an existing horde reaches that arrival boundary and a player is within 1,024 blocks, its queued members are materialized immediately into already-loaded chunks, including chunks the player can see.** The player-visibility restriction is a rule for where new groups are initially placed; it must not keep an existing approaching horde permanently virtual.
 
-The locator itself does not require any zombie to be loaded. When physical members are loaded, the waypoint remains a group-level migration marker rather than switching to a nearby entity.
+Horde materialization has priority over the ordinary shared walker quota. Each member still receives a durable quota reservation, receives the normal quota tag, and releases that reservation on death. The ordinary 3,000-walker cap therefore cannot strand existing horde queues. R38 allows an arrival burst of 64 members per second by default, with up to 16 per eligible loaded chunk. It never generates a chunk just to materialize a horde.
+
+The locator itself does not require any zombie to be loaded. Until arrival, it follows the persisted group migration anchor. At the boundary, physical members are created around that anchor and can move naturally through the observed area.
 
 ## Configuration
 
@@ -31,4 +33,4 @@ Set `enabled: false` to remove all horde dots. The tracking range is clamped to 
 
 ## Implementation and validation
 
-Paper 26.2 does not expose arbitrary position-waypoint creation through the stable Bukkit API. Dead Streets uses the vanilla `ClientboundTrackedWaypointPacket` position TRACK/UPDATE/UNTRACK operations through a cached reflective bridge to Paper's Mojang-mapped packet classes. CI validates packet construction on Paper 26.2, the shared-anchor behavior, the protected-boundary policy, and that materialization prefetch stages chunks behind the anchor. A real connected-client gameplay/render test remains separate from those automated checks.
+Paper 26.2 does not expose arbitrary position-waypoint creation through the stable Bukkit API. Dead Streets uses the vanilla `ClientboundTrackedWaypointPacket` position TRACK/UPDATE/UNTRACK operations through a cached reflective bridge to Paper's Mojang-mapped packet classes. CI validates packet construction on Paper 26.2, shared-anchor behavior, arrival materialization in visible loaded chunks, priority quota admission, and queue rollback when horde-state persistence fails. A real connected-client gameplay/render test remains separate from those automated checks.
