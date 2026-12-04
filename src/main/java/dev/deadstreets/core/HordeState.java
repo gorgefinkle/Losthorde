@@ -91,8 +91,13 @@ public final class HordeState {
         heading = direction;
     }
     public void turn(double radians) {if (Double.isFinite(radians)) heading = radians;}
-    /** Called only after a successfully spawned physical walker, never for a failed attempt. */
+    /** Debit one queued member before entity persistence to prevent crash-time duplicates. */
     public void materialized() {if (pending <= 0) throw new IllegalStateException("No pending walkers");pending--;}
+    /** Undo a write-ahead debit only when the horde state could not be persisted. */
+    public void undoMaterialized() {
+        if (pending >= population) throw new IllegalStateException("No materialized member to restore");
+        pending++;
+    }
     /** Add an already-physical independent walker to this shared horde. */
     public void absorbPhysicalMember() { if (population <= 0) throw new IllegalStateException("Cannot join an empty horde"); population++; }
     public void died() {if (population > 0) population--;}
