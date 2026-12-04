@@ -35,12 +35,11 @@ import java.util.SplittableRandom;
 import java.util.UUID;
 
 /**
- * R08 shared horde lifecycle. Virtual groups never generate terrain. Walkers are only
- * materialized in loaded chunks which no player is currently watching; once physical,
- * they remain ordinary persistent entities, including across chunk unloads.
- *
- * Physical walkers remain ordinary persistent entities; the virtual remainder keeps migrating
- * independently until it is fully materialized or safely retired.
+ * Shared horde lifecycle. Virtual groups never generate terrain. New groups are initially
+ * placed outside player observation. When an existing group reaches an approaching player's
+ * boundary, its queued walkers materialize in already-loaded chunks even if visible; afterward
+ * they are ordinary persistent entities, including across chunk unloads. The virtual remainder
+ * keeps migrating independently until fully materialized or safely retired.
  */
 final class HordeManager {
     private final DeadStreetsPlugin plugin;
@@ -195,10 +194,9 @@ final class HordeManager {
                 if(h.empty()){hordes.remove(h.id());loadedPhysical.remove(h.id());}
                 save();continue;
             }
-            // Do not advance invisible walkers into an observed area. Wait for a safe
-            // chunk activation; an already-physical portion can keep walking naturally.
-            // Advance virtual groups toward the edge of the shared observation buffer.
-            // They may not jump into observed space; physical members cross that edge on foot.
+            // The virtual anchor stops at the first protected observation boundary.
+            // Its queued members materialize at that boundary below; only real zombies
+            // navigate through the player's observed area.
             double direction=h.desiredHeading(now);
             double step=Math.max(0,Math.min(2.0,speed))*1.0;
             double nx=h.x()+Math.cos(direction)*step,nz=h.z()+Math.sin(direction)*step;
@@ -455,9 +453,9 @@ final class HordeManager {
             double heading=h.desiredHeading(now);
             // Load a short corridor through the buffer toward the horde's direction.
             // Real zombies remain saved physical entities. No virtual entity is moved here.
-            // Prioritize safe staging chunks 32 and 16 blocks behind the anchor,
-            // then keep a short forward corridor prepared. This gives materialization
-            // an unobserved exterior chunk instead of relying on watched chunks ahead.
+            // Prioritize chunks 32 and 16 blocks behind the anchor, then keep a short
+            // forward corridor prepared. Arrival may use visible chunks, but only chunks
+            // already generated and loaded are ever eligible.
             for(int step=-2;step<=5;step++) {
                 if(sent>=perTick || tickets.size()+inFlight.size()>=maxTickets)break;
                 int cx=(int)Math.floor(ax+Math.cos(heading)*step*16)>>4;
