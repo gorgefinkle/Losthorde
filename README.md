@@ -2,14 +2,14 @@
 
 Experimental Paper 26.2 / Java 25 zombie population, migration, and special-infected plugin, with optional Metropolis BUILD population integration.
 
-**R29** carries optional BetterModel 3.7.1 visuals for the horizontal Crawler and broad three-block Hulk, plus per-player aimed identity/health displays.
+**R38** carries optional BetterModel 3.7.1 visuals for the horizontal Crawler and broad three-block Hulk, plus per-player aimed identity/health displays.
 Crawler and Hulk retain their custom Blockbench geometry, proportions, and animations. Their existing adult-zombie UV maps are now textured with the official Minecraft 26.2 adult zombie skin, bundled under the Dead Streets namespace in the BetterModel pack. This is a fixed fallback skin for the custom models; it does not replace ordinary zombies or depend on each player's local resource-pack texture.
 
 ## Server requirements
 
 - Paper 26.2
 - Java 25
-- Dead Streets R29
+- Dead Streets R38
 - BetterModel 3.7.1 is optional. When installed, its custom Crawler/Hulk geometry and animations remain enabled; the vanilla zombie texture is the texture fallback.
 
 BetterModel builds the custom Crawler/Hulk geometry and animations. During the build, CI extracts the official adult zombie skin from the Minecraft 26.2 client archive and embeds it in the plugin JAR. BetterModel's integrated companion pack publishes that image as `deadstreets:entity/zombie_base` and registers `deadstreets:item/zombie` in the **items atlas**. The custom models retain their existing vanilla-zombie UV layout and use that fixed bundled skin, while the ordinary `minecraft:entity/zombie/zombie` texture is never replaced. Players must accept the companion pack to see custom models. No client mod is required. Metropolis integration remains optional and file-based.
@@ -31,10 +31,10 @@ The check runs once per player every three ticks by default. It does not scan al
 
 ## Existing systems retained
 
-- Persistent daylight-immune walkers with a durable global admission budget.
+- Persistent daylight-immune walkers with a durable global admission budget. Existing horde arrivals take priority over the ordinary cap while remaining durably reserved and released on death.
 - Configurable natural mob pass-through rates; non-zombie hostile mobs are blocked for all spawn reasons except admin commands and player spawn eggs.
 - Vanilla spawner policy: ALLOW_ALL or CONVERT_TO_ZOMBIES. Converted spawners use proximity waves, nearby caps, and floating countdowns.
-- Persistent shared virtual hordes with sound-sensitive migration, physical emergence only in unobserved chunks, and per-player arrival directions, estimated ETA, population, and temperament.
+- Persistent shared virtual hordes with sound-sensitive migration and group-level vanilla locator dots. New groups start away from players; once an existing horde reaches a player's arrival boundary, its queued zombies materialize rapidly in already-loaded chunks even if visible. Horde arrivals take priority over the ordinary walker quota.
 - Scragglers with independent local wander goals that may join a nearby shared horde.
 - Blood Moon event schedule, warnings, and waves.
 - Optional Metropolis BUILD population records.
