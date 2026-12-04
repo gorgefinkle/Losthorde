@@ -6,6 +6,7 @@ import dev.deadstreets.core.ObservationGuard;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.NamespacedKey;
+import org.bukkit.attribute.Attribute;
 import org.bukkit.Sound;
 import org.bukkit.SoundCategory;
 import org.bukkit.command.Command;
@@ -160,6 +161,14 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
             crawlers.prepareTest(crawler);
             crawlers.refresh(crawler);
             if (!crawler.isAdult()) throw new IllegalStateException("Crawler must be an adult zombie so its model uses the aliased adult zombie texture");
+            var waypointTransmit = crawler.getAttribute(Attribute.WAYPOINT_TRANSMIT_RANGE);
+            if (waypointTransmit == null) throw new IllegalStateException("Paper 26.2 Zombie is missing minecraft:waypoint_transmit_range");
+            double originalWaypointRange = waypointTransmit.getBaseValue();
+            waypointTransmit.setBaseValue(64.0);
+            if (Math.abs(waypointTransmit.getBaseValue() - 64.0) > 0.001) {
+                throw new IllegalStateException("Paper 26.2 Zombie waypoint transmit range is not writable");
+            }
+            waypointTransmit.setBaseValue(originalWaypointRange);
             hulks.prepareTest(hulk);
             if (!hulk.isAdult()) throw new IllegalStateException("Hulk must be an adult zombie before applying its three-block scale");
 
@@ -174,7 +183,7 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
             }
             getLogger().info("Native infected smoke test passed: adult Crawler uses its horizontal animated BetterModel geometry (native pose is not the crawl animation); Hulk native scale "
                     + String.format(Locale.ROOT, "%.5f", scale.getBaseValue()) + " and "
-                    + String.format(Locale.ROOT, "%.3f", measuredHeight) + "-block bounding box; BetterModel integration is optional.");
+                    + String.format(Locale.ROOT, "%.3f", measuredHeight) + "-block bounding box; BetterModel integration is optional; Paper 26.2 native waypoint transmit attribute is present and writable.");
         } finally {
             if (crawler != null && crawler.isValid()) crawler.remove();
             if (hulk != null && hulk.isValid()) hulk.remove();
