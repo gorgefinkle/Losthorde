@@ -143,7 +143,8 @@ hordes:
   # Local pathfinder steering toward the horde migration heading (not player homing).
   max-navigation-goals-per-4s: 24
   # Bounded preparation of ALREADY GENERATED chunks behind and ahead of the horde anchor.
-  # Being loaded NEVER authorizes zombie creation inside observed areas.
+  # Once an existing horde reaches a player's arrival boundary, visible loaded chunks
+  # ARE valid materialization targets. Initial group placement remains unobserved.
   # Experimental migration: set hordes.enabled=false to disable the system.
   prefetch:
     enabled: true
