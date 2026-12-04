@@ -125,6 +125,10 @@ jobs:
           assert "ClientboundTrackedWaypointPacket" in waypoint_packets and "addWaypointPosition" in waypoint_packets and "updateWaypointPosition" in waypoint_packets and "removeWaypoint" in waypoint_packets, "Native packet bridge must send real position TRACK/UPDATE/UNTRACK operations"
           assert "net.minecraft.core.Vec3i" in waypoint_packets and "getConnection(handle)" in waypoint_packets and "send.invoke(connection, packet)" in waypoint_packets, "Waypoint packets must be sent to each player's connection directly"
           assert "Paper 26.2 native virtual position waypoint packet factories passed TRACK/UPDATE/UNTRACK smoke tests." in warning, "Paper smoke test must validate the native virtual position waypoint API"
+          sync_waypoints = horde[horde.index("private void syncHordeWaypoints()"):horde.index("private static int floorBlock", horde.index("private void syncHordeWaypoints()"))]
+          assert "Bukkit.getEntity" not in sync_waypoints and "loadedPhysical" not in sync_waypoints, "Horde locator targets must not depend on a nearby or loaded mob"
+          assert "isApproaching(px,pz" in sync_waypoints, "Only hordes whose virtual lead is moving toward the viewer may be shown"
+          assert "Waypoint.Icon" in waypoint_packets or "Waypoint$Config" in waypoint_packets, "Native waypoint packets must use Minecraft's built-in locator icon config"
           bridge = open("src/main/java/dev/deadstreets/paper/BetterModelBridge.java", encoding="utf-8").read()
           stack = open("src/main/java/dev/deadstreets/paper/ResourcePackStackBridge.java", encoding="utf-8").read()
           crawler = open("src/main/java/dev/deadstreets/paper/CrawlerManager.java", encoding="utf-8").read()
