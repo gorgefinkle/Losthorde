@@ -12,10 +12,13 @@ public final class HordeStateHarness {
         check(!docile.hear(30,0,1,2_000L));
         check(docile.hear(24,0,1,2_000L));
         check(!docile.hear(75,0,2.5,2_000L));
-        docile.advance(3_000L,1.0);
-        check(docile.x()>0 && docile.x()<=2);
         check(Math.abs(docile.waypointX()-docile.x())<0.0001
                 && Math.abs(docile.waypointZ()-docile.z())<0.0001,"new horde waypoint starts at the shared horde position");
+        docile.advance(3_000L,1.0);
+        check(docile.x()>0 && docile.x()<=2);
+        docile.advanceWaypoint(3_000L,1.0);
+        check(Math.abs(docile.waypointX()-docile.x())<0.0001
+                && Math.abs(docile.waypointZ()-docile.z())<0.0001,"virtual lead follows migration while the population is virtual");
         docile.advanceWaypoint(4_000L,2.0);
         check(docile.waypointX()>0.0,"virtual waypoint advances with the horde heading without a mob");
         check(docile.isApproaching(100,0,4_000L),"horde heading toward viewer is an approaching horde");
