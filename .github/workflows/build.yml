@@ -112,8 +112,9 @@ jobs:
               assert "r34-horde-guidance-bossbar/release-assets/DeadStreets-R34-models.zip" in config, "R34 model pack URL must point at the R34 release branch"
           horde = open("src/main/java/dev/deadstreets/paper/HordeManager.java", encoding="utf-8").read()
           warning = open("src/main/java/dev/deadstreets/paper/DeadStreetsPlugin.java", encoding="utf-8").read()
-          assert "eta,dist" in horde, "Horde alert does not pass live block distance"
-          assert "blocks to the " in warning and "Math.round(distanceBlocks)" in warning, "Horde alert must state rounded block distance and compass direction"
+          assert "plugin.showWarning(p,DangerRating.calculate" in horde, "Horde alert must trigger the warning sound when the alert gate opens"
+          assert "The persistent horde guidance BossBar carries the visual warning" in warning, "Horde visual warnings must use the guidance bar rather than a second title"
+          assert 'showTitleNotice(player, color + "HORDE APPROACHING"' not in warning, "Do not stack a full-screen title over the horde guidance bar"
           guidance = open("src/main/java/dev/deadstreets/core/HordeGuidance.java", encoding="utf-8").read()
           assert "relativeSector" in guidance and "distanceProgress" in guidance, "Pure horde guidance bearing/range calculations are missing"
           assert "BarStyle.SEGMENTED_20" in horde and "updateGuidanceBars(nearestHordes,currentlyTrackedHordes)" in horde, "Hordes must expose a live 20-segment guidance BossBar"
