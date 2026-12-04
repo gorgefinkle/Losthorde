@@ -540,19 +540,18 @@ final class HordeManager {
                 HordeState h=hordes.get(uuid);
                 if(h!=null) {
                     loadedPhysical.computeIfAbsent(uuid,k->new HashSet<>()).add(z.getUniqueId());
+                    UUID previousLeader=h.locatorMemberId();
                     if(z.getPersistentDataContainer().has(hordeLocatorTag,PersistentDataType.BYTE)) {
-                        UUID savedLeader=h.locatorMemberId();
-                        if(savedLeader==null || savedLeader.equals(z.getUniqueId())) {
+                        if(previousLeader==null || previousLeader.equals(z.getUniqueId())) {
                             h.locatorMemberId(z.getUniqueId());
-                            applyLocatorTransmitRange(z);
+                            ensureLocatorMember(h,z);
                         } else {
                             clearLocatorTransmitter(z);
                         }
-                    } else if(z.getUniqueId().equals(h.locatorMemberId())) {
-                        applyLocatorTransmitter(z);
-                    } else if(h.locatorMemberId()==null) {
+                    } else if(z.getUniqueId().equals(previousLeader) || previousLeader==null) {
                         ensureLocatorMember(h,z);
                     }
+                    if(previousLeader==null && h.locatorMemberId()!=null) save();
                 }
             } catch(IllegalArgumentException ignored){}
         }
