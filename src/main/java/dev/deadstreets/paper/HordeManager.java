@@ -634,7 +634,8 @@ final class HordeManager {
                     +ChatColor.DARK_GRAY+"  ["+strip+ChatColor.DARK_GRAY+"]"
                     +ChatColor.GRAY+"  |  "+ChatColor.WHITE+distance+" BLOCKS"
                     +ChatColor.GRAY+"  |  POP "+ChatColor.WHITE+target.horde().population()
-                    +ChatColor.GRAY+"  |  ETA "+ChatColor.WHITE+formatGuidanceEta(eta);
+                    +ChatColor.GRAY+"  |  ETA "+ChatColor.WHITE+formatGuidanceEta(eta)
+                    +ChatColor.GRAY+"  |  "+color+rating.level().name();
             track.bar.setTitle(title);
             track.bar.setColor(color);
             track.bar.setProgress(HordeGuidance.distanceProgress(target.distance(),trackingRange));
