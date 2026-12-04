@@ -18,6 +18,10 @@ public final class HordeStateHarness {
                 && Math.abs(docile.waypointZ()-docile.z())<0.0001,"new horde waypoint starts at the shared horde position");
         docile.advanceWaypoint(4_000L,2.0);
         check(docile.waypointX()>0.0,"virtual waypoint advances with the horde heading without a mob");
+        check(docile.isApproaching(100,0,4_000L),"horde heading toward viewer is an approaching horde");
+        check(!docile.isApproaching(-100,0,4_000L),"horde heading away from viewer is not tracked");
+        check(!docile.isApproaching(0,100,4_000L),"sideways-moving horde is not treated as approaching");
+        check(!docile.isApproaching(Double.NaN,0,4_000L),"invalid viewer coordinate is rejected");
         String saved=docile.save();
         HordeState restored=HordeState.restore(saved);
         check(Math.abs(restored.waypointX()-docile.waypointX())<0.0001
