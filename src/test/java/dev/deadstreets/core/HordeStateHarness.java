@@ -14,23 +14,35 @@ public final class HordeStateHarness {
         check(!docile.hear(75,0,2.5,2_000L));
         docile.advance(3_000L,1.0);
         check(docile.x()>0 && docile.x()<=2);
-        UUID locator=UUID.randomUUID();
-        docile.locatorMemberId(locator);
+        check(Math.abs(docile.waypointX()-docile.x())<0.0001
+                && Math.abs(docile.waypointZ()-docile.z())<0.0001,"new horde waypoint starts at the shared horde position");
+        docile.advanceWaypoint(4_000L,2.0);
+        check(docile.waypointX()>0.0,"virtual waypoint advances with the horde heading without a mob");
         String saved=docile.save();
         HordeState restored=HordeState.restore(saved);
-        check(locator.equals(restored.locatorMemberId()));
+        check(Math.abs(restored.waypointX()-docile.waypointX())<0.0001
+                && Math.abs(restored.waypointZ()-docile.waypointZ())<0.0001,"virtual waypoint position persists across restart");
         check(restored.id().equals(docile.id()));
         check(restored.worldId().equals(world));
         check(restored.population()==20 && restored.pending()==20);
         check(restored.temperament()==Temperament.DOCILE);
-        String legacyRecord=docile.save().substring(0,docile.save().lastIndexOf('|'));
-        HordeState legacyRestored=HordeState.restore(legacyRecord);
-        check(legacyRestored.locatorMemberId()==null); // R33 and older 12-field records remain readable.
+        String[] currentFields=saved.split("\\|",-1);
+        String legacyR35=String.join("|",java.util.Arrays.copyOf(currentFields,12))+"|"+UUID.randomUUID();
+        HordeState fromR35=HordeState.restore(legacyR35);
+        check(Math.abs(fromR35.waypointX()-fromR35.x())<0.0001,"R35 entity-waypoint save restores to its horde anchor");
+        String legacyR33=String.join("|",java.util.Arrays.copyOf(currentFields,12));
+        HordeState fromR33=HordeState.restore(legacyR33);
+        check(Math.abs(fromR33.waypointZ()-fromR33.z())<0.0001,"R33 state restores to its horde anchor");
         double pos=restored.x();
         restored.advance(10_000_000L,0.75);
         check(restored.x()-pos<3.76); // downtime is capped to five simulated seconds
         restored.materialized();restored.materialized();
         check(restored.pending()==18 && restored.population()==20);
+        double waypointBeforeMaterialized=restored.waypointX();
+        while(restored.pending()>0) restored.materialized();
+        restored.advanceWaypoint(10_006_000L,1.0);
+        check(restored.waypointX()>waypointBeforeMaterialized,
+                "group locator keeps moving after all zombies are materialized");
         double anchor=restored.x();
         restored.advance(10_005_000L,1.0);
         check(restored.x()>anchor); // virtual remainder keeps migrating after partial materialization
