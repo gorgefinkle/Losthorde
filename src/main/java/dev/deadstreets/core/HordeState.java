@@ -54,6 +54,22 @@ public final class HordeState {
     }
 
     /**
+     * True only when the shared group's virtual lead is moving toward the viewer.
+     * The 0.25 normalized dot-product cutoff allows broad approach arcs while
+     * excluding groups travelling sideways or away from the player.
+     */
+    public boolean isApproaching(double targetX, double targetZ, long now) {
+        if (!Double.isFinite(targetX) || !Double.isFinite(targetZ)) return false;
+        double dx=targetX-waypointX, dz=targetZ-waypointZ;
+        double distance=Math.hypot(dx,dz);
+        if (distance<=1.0e-6) return false;
+        double direction=desiredWaypointHeading(now);
+        double toward=(Math.cos(direction)*dx + Math.sin(direction)*dz)/distance;
+        return toward>0.25;
+    }
+
+
+    /**
      * Advance the horde's abstract locator target independently of physical entities.
      * This continues while the actual zombie chunks are unloaded and after the virtual
      * population reaches zero, representing the migrating group rather than one mob.
