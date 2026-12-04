@@ -121,7 +121,7 @@ final class HordeManager {
                 +", noise="+soundsAccepted+", warnings="+warningsSent
                 +", lookahead-tickets="+tickets.size()+", lookahead-requests="+requestedChunks
                 +", movement-goals="+movedWalkers+", visibility-rejections="+rejectedUnobserved
-                +", retired-virtual="+retiredVirtual;
+                +", retired-virtual="+retiredVirtual+", guidance-bars="+guidanceBars.size();
     }
     HordeState spawnManual(World world, double playerX, double playerZ, int size, Temperament temperament) {
         if(!enabled()) throw new IllegalStateException("Hordes are disabled in config.yml");
