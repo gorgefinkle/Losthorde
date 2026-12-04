@@ -1,14 +1,18 @@
-# Horde waypoints in the vanilla Player Locator Bar (R35)
+# Virtual horde waypoints in the vanilla Player Locator Bar (R36)
 
-Dead Streets uses Minecraft Java's built-in XP Player Locator Bar for horde direction. It does not create a BossBar, action-bar string, compass ribbon, or custom client HUD.
+Dead Streets sends the native Minecraft position-waypoint packet to the vanilla XP Player Locator Bar. Horde dots represent the shared horde migration state; they are not attached to individual zombies.
 
-## How it works
+## Behavior
 
-Each active horde selects one of its existing physical zombie members as the waypoint transmitter. The selected entity receives a nonzero `minecraft:waypoint_transmit_range` attribute, which makes it appear in the vanilla locator bar. All other horde zombies keep the default zero transmit range, so a group does not produce a row of dots.
+- Every active horde has one stable UUID-backed waypoint.
+- Its position is the horde's persisted virtual lead coordinate. That coordinate advances with the group's migration heading and is saved in the horde state.
+- The server sends a native waypoint TRACK packet when a horde enters a player's tracking range, UPDATE packets as the horde lead moves, and UNTRACK when it leaves range or ends.
+- Multiple approaching hordes appear as separate vanilla locator dots.
+- The waypoint continues to exist when the horde is entirely virtual, when all its zombies are in unloaded chunks, and after the group has no pending virtual members.
+- No dummy entity is spawned, no chunk is force-loaded, and no zombie's waypoint transmit attribute is modified.
+- Player waypoint transmission/visibility is untouched. This feature does not reveal other players.
 
-The selected member UUID is saved with the horde record and tagged on the entity. This survives chunk unloads and server restarts. If the designated member dies, Dead Streets promotes another loaded member. The waypoint uses that zombie's actual position, so the dot moves with a real horde member.
-
-The marker is created only once the horde has at least one physical member. Until materialization there is no living entity at the virtual horde anchor to transmit a vanilla waypoint. This preserves the existing virtual-population and safe-materialization rules and does not force-load or generate chunks.
+The waypoint is sent only to players in the same world and within the configured horizontal tracking range. Its Y coordinate is aligned to the viewing player's current block height so the bar communicates horizontal approach direction without a misleading vertical indicator.
 
 ## Configuration
 
@@ -16,9 +20,11 @@ The marker is created only once the horde has at least one physical member. Unti
 hordes:
   locator:
     enabled: true
-    transmit-range: 512
+    tracking-range-blocks: 1024
 ```
 
-Set `enabled: false` to disable horde dots. `transmit-range` is clamped to Minecraft's supported attribute range. Player transmit settings are not changed, so players hidden from one another remain hidden.
+Set `enabled: false` to remove all horde dots. The tracking range is clamped to 128–8192 blocks. The client's vanilla Locator Bar must be enabled by the world `locatorBar` gamerule and the player's client display setting.
 
-The world must have Minecraft's vanilla `locatorBar` gamerule enabled for the locator UI to display waypoints. On Java 1.21.6 and later this is the built-in Player Locator Bar, which occupies the XP-bar position when active. See the official [Java Edition 1.21.6 notes](https://www.minecraft.net/en-us/article/minecraft-java-edition-1-21-6) for the locator-bar gamerule and waypoint attributes.
+## Implementation
+
+Paper 26.2 does not expose arbitrary position-waypoint creation through the stable Bukkit API. Dead Streets uses the vanilla `ClientboundTrackedWaypointPacket` position TRACK/UPDATE/UNTRACK operations through a cached reflective bridge to Paper's Mojang-mapped packet classes. Startup smoke tests construct all three packet forms on the actual Paper 26.2 runtime before the release can pass CI.
