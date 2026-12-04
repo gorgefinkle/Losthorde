@@ -53,7 +53,6 @@ final class HordeManager {
     private final HashSet<ChunkKey> inFlight = new HashSet<>();
     private final Map<ChunkKey,Long> retryAfter = new HashMap<>();
     private long requestedChunks;
-    private long rejectedUnobserved;
     private long movedWalkers;
     private final Map<UUID,HordeState> hordes = new HashMap<>();
     private final Map<UUID,Long> lastInterest = new HashMap<>();
@@ -67,7 +66,6 @@ final class HordeManager {
     private BukkitTask tickTask;
     private long tickNumber;
     private long spawnedPhysical;
-    private long blockedVisible;
     private long missingGround;
     private long soundsAccepted;
     private long warningsSent;
@@ -90,7 +88,7 @@ final class HordeManager {
         long now=System.currentTimeMillis();
         for(World w:Bukkit.getWorlds()) nextAmbient.put(w.getUID(),now + Math.min(60_000L,intervalMs()));
         tickTask=Bukkit.getScheduler().runTaskTimer(plugin,this::tick,20,20);
-        plugin.getLogger().warning("R08 experimental migrating hordes ON: virtual population migrates independently; physical materialization remains visibility-guarded.");
+        plugin.getLogger().warning("R38 migrating hordes ON: new groups start outside player visibility; existing groups materialize at arrival.");
     }
     void stop() {
         if(tickTask!=null) tickTask.cancel();
@@ -114,11 +112,10 @@ final class HordeManager {
         int virtual=0, loadedMembers=0;for(HordeState h:hordes.values()) virtual+=h.pending();
         for(HashSet<UUID> members:loadedPhysical.values()) loadedMembers+=members.size();
         return "hordes="+hordes.size()+", virtual="+virtual+", loaded-members="+loadedMembers+", physical-created="+spawnedPhysical
-                +", viewed-skips="+blockedVisible+", ground-skips="+missingGround
-                +", noise="+soundsAccepted+", warnings="+warningsSent
+                +", ground-skips="+missingGround+", noise="+soundsAccepted+", warnings="+warningsSent
                 +", lookahead-tickets="+tickets.size()+", lookahead-requests="+requestedChunks
-                +", movement-goals="+movedWalkers+", visibility-rejections="+rejectedUnobserved
-                +", retired-virtual="+retiredVirtual+", locator-viewers="+sentHordeWaypoints.size();
+                +", movement-goals="+movedWalkers+", retired-virtual="+retiredVirtual
+                +", locator-viewers="+sentHordeWaypoints.size();
     }
     HordeState spawnManual(World world, double playerX, double playerZ, int size, Temperament temperament) {
         if(!enabled()) throw new IllegalStateException("Hordes are disabled in config.yml");
@@ -184,7 +181,10 @@ final class HordeManager {
         double speed=Math.max(0,Math.min(2.0,plugin.getConfig().getDouble("hordes.virtual-speed-blocks-per-second",1.0)));
         long retireAfter=1000L*Math.max(600,plugin.getConfig().getLong("hordes.virtual-retire-after-seconds",1800));
         int budget=availableBudget();
-        for(HordeState h:new ArrayList<>(hordes.values())) {
+        List<HordeState> processingOrder=new ArrayList<>(hordes.values());
+        processingOrder.sort((left,right)->Double.compare(
+                nearestPlayerDistanceForHorde(left),nearestPlayerDistanceForHorde(right)));
+        for(HordeState h:processingOrder) {
             World w=Bukkit.getWorld(h.worldId());
             if(w==null) continue;
             if(nearSomePlayer(w,h.x(),h.z(),512))lastInterest.put(h.id(),now);
@@ -216,7 +216,7 @@ final class HordeManager {
                         if(!HordeArrivalPolicy.eligibleMaterialization(
                                 nearestPlayerDistance(w,h.x(),h.z()),
                                 c.isLoaded() && c.isEntitiesLoaded(),atArrivalBoundary))continue;
-                        budget-=materialize(h,c,Math.min(16,budget),false);
+                        budget-=materialize(h,c,Math.min(16,budget));
                     }
             }
             for(Player p:w.getPlayers()) {
@@ -390,6 +390,10 @@ final class HordeManager {
             if(dx*dx+dz*dz<=radius*radius) return true;}
         return false;
     }
+    private double nearestPlayerDistanceForHorde(HordeState h) {
+        World w=Bukkit.getWorld(h.worldId());
+        return w==null?Double.POSITIVE_INFINITY:nearestPlayerDistance(w,h.x(),h.z());
+    }
     private double nearestPlayerDistance(World w,double x,double z) {
         double nearest=Double.POSITIVE_INFINITY;
         for(Player p:w.getPlayers()) {
@@ -417,7 +421,7 @@ final class HordeManager {
             boolean atBoundary=atArrivalBoundary(w,h,now);
             if(!HordeArrivalPolicy.eligibleMaterialization(nearestPlayerDistance(w,h.x(),h.z()),
                     chunk.isLoaded() && chunk.isEntitiesLoaded(),atBoundary))continue;
-            budget-=materialize(h,chunk,Math.min(16,budget),true);
+            budget-=materialize(h,chunk,Math.min(16,budget));
         }
     }
     private void recordObservers(World w,long now) {plugin.recordObservers(w,now);}
@@ -487,8 +491,8 @@ final class HordeManager {
         if(tickets.size()>=max) {
             retryAfter.put(key,System.currentTimeMillis()+10_000L);return;
         }
-        // Admission must never depend on this prefetch: the shared guard is
-        // evaluated separately in materialize().
+        // This ticket prepares an already-generated chunk. Horde arrival is separately
+        // gated by player distance and the group's migration boundary.
         if(!chunk.addPluginChunkTicket(plugin))return;
         int seconds=Math.max(5,Math.min(90,plugin.getConfig().getInt("hordes.prefetch.ticket-seconds",30)));
         tickets.put(key,new Prefetch(System.currentTimeMillis()+seconds*1000L));
@@ -536,7 +540,7 @@ final class HordeManager {
         }
     }
 
-    private int materialize(HordeState h,Chunk c,int cap,boolean fromLoad) {
+    private int materialize(HordeState h,Chunk c,int cap) {
         int processed=0;
         if (availableBudget()<=0 || !c.isLoaded() || !c.isEntitiesLoaded()) return 0;
         World w=c.getWorld();
