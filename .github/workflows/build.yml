@@ -110,7 +110,7 @@ jobs:
               assert "target-display:" in config and "update-interval-ticks: 3" in config, "Aimed identity display is missing"
               assert "chat-health-bars:" not in config, "Obsolete chat health bars remain"
               assert "resource-pack:" in config and "DeadStreets-R36-models.zip" in config, "Integrated BetterModel pack delivery URL is missing"
-              assert "r36-virtual-horde-locator-waypoints/release-assets/DeadStreets-R36-models.zip" in config, "R35 model pack URL must point at the R35 release branch"
+              assert "r36-virtual-horde-locator-waypoints/release-assets/DeadStreets-R36-models.zip" in config, "R36 model pack URL must point at the R36 release branch"
           horde = open("src/main/java/dev/deadstreets/paper/HordeManager.java", encoding="utf-8").read()
           horde_state = open("src/main/java/dev/deadstreets/core/HordeState.java", encoding="utf-8").read()
           waypoint_packets = open("src/main/java/dev/deadstreets/paper/HordeWaypointPackets.java", encoding="utf-8").read()
