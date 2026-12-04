@@ -82,8 +82,8 @@ final class HordeManager {
     boolean enabled() {return plugin.getConfig().getBoolean("hordes.enabled",false);}
     void start() {
         load();
-        if(!enabled()) return;
         HordeWaypointPackets.initialize(plugin);
+        if(!enabled()) return;
         alertGate=new HordeAlertGate(Math.max(24,plugin.getConfig().getDouble("hordes.warning-distance",150)),
                 Math.max(10,plugin.getConfig().getLong("hordes.warning-reset-seconds",240))*1000L);
         for(World w:Bukkit.getWorlds()) for(Chunk c:w.getLoadedChunks()) onEntitiesLoad(c);
@@ -269,6 +269,7 @@ final class HordeManager {
                     if(h.empty() || !h.worldId().equals(player.getWorld().getUID())) continue;
                     double dx=h.waypointX()-px, dz=h.waypointZ()-pz;
                     if(dx*dx+dz*dz>(double)trackingRange*trackingRange) continue;
+                    if(!h.isApproaching(px,pz,System.currentTimeMillis())) continue;
                     UUID waypointId=UUID.nameUUIDFromBytes(
                             ("deadstreets:horde-waypoint:"+h.id()).getBytes(StandardCharsets.UTF_8));
                     desired.put(waypointId,new LocatorPoint(floorBlock(h.waypointX()),y,floorBlock(h.waypointZ())));
