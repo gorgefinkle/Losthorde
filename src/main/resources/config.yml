@@ -1,4 +1,4 @@
-# Dead Streets R36: virtual horde positions are tracked in the native XP Player Locator Bar; R33 infected models retained.
+# Dead Streets R37: virtual horde positions are tracked in the native XP Player Locator Bar; R33 infected models retained.
 blood-moon:
   enabled: true
   # Every N in-game days, the selected night becomes a Blood Moon.
@@ -61,7 +61,7 @@ models:
     resource-pack:
       enabled: true
       # R33 bundles the official Minecraft 26.2 adult zombie skin under the deadstreets namespace for the custom model UV maps.
-      url: "https://raw.githubusercontent.com/gorgefinkle/Losthorde/r36-virtual-horde-locator-waypoints/release-assets/DeadStreets-R36-models.zip"
+      url: "https://raw.githubusercontent.com/gorgefinkle/Losthorde/r37-horde-anchor-locator-materialization/release-assets/DeadStreets-R37-models.zip"
       required: false
 vanilla-mobs:
   # Non-zombie hostile mobs are blocked for every spawn reason except COMMAND and SPAWNER_EGG.
@@ -134,13 +134,13 @@ hordes:
   max-materializations-per-chunk: 6
   warning-distance: 150
   warning-reset-seconds: 240
-  # One virtual position waypoint per active horde. No zombie/entity needs to be loaded.
+  # One group-level waypoint per active horde, anchored to the guarded migration position.
   locator:
     enabled: true
     tracking-range-blocks: 1024
   # Local pathfinder steering toward the horde migration heading (not player homing).
   max-navigation-goals-per-4s: 24
-  # Bounded preparation of ALREADY GENERATED chunks, including travel corridors.
+  # Bounded preparation of ALREADY GENERATED chunks behind and ahead of the horde anchor.
   # Being loaded NEVER authorizes zombie creation inside observed areas.
   # Experimental migration: set hordes.enabled=false to disable the system.
   prefetch:
