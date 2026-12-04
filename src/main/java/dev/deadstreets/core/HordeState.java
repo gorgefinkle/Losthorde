@@ -1,6 +1,5 @@
 package dev.deadstreets.core;
 
-import java.util.Locale;
 import java.util.UUID;
 
 /** One shared population/position record. Not a record for each zombie. All mutations are server-thread only. */
@@ -17,10 +16,6 @@ public final class HordeState {
     private Double soundX;
     private Double soundZ;
     private long soundExpires;
-    // Client locator target for the shared group; it advances independently of loaded entities.
-    private double waypointX;
-    private double waypointZ;
-    private long waypointUpdatedAt;
 
     public HordeState(UUID id, UUID worldId, int population, Temperament temperament,
                       double x, double z, double heading, long updatedAt) {
@@ -30,7 +25,6 @@ public final class HordeState {
         this.id = id; this.worldId = worldId; this.population = this.pending = population;
         this.temperament = temperament; this.x = x; this.z = z;
         this.heading = heading; this.updatedAt = updatedAt;
-        this.waypointX = x; this.waypointZ = z; this.waypointUpdatedAt = updatedAt;
     }
     public UUID id() { return id; }
     public UUID worldId() { return worldId; }
@@ -39,52 +33,30 @@ public final class HordeState {
     public Temperament temperament() { return temperament; }
     public double x() { return x; }
     public double z() { return z; }
+    /** Locator is the same shared migration anchor used by the horde simulation. */
+    public double locatorX() { return x; }
+    public double locatorZ() { return z; }
     public double heading() { return heading; }
     public long updatedAt() { return updatedAt; }
-    public double waypointX() { return waypointX; }
-    public double waypointZ() { return waypointZ; }
-    public long waypointUpdatedAt() { return waypointUpdatedAt; }
     public boolean hasInterest(long now) { return soundX != null && now < soundExpires; }
     public boolean hasPhysicalWalkers() { return population > pending; }
     public double desiredHeading(long now) {
         return hasInterest(now) ? Math.atan2(soundZ - z, soundX - x) : heading;
     }
-    public double desiredWaypointHeading(long now) {
-        return hasInterest(now) ? Math.atan2(soundZ - waypointZ, soundX - waypointX) : heading;
-    }
 
     /**
-     * True only when the shared group's virtual lead is moving toward the viewer.
+     * True only when the shared migration anchor is moving toward the viewer.
      * The 0.25 normalized dot-product cutoff allows broad approach arcs while
      * excluding groups travelling sideways or away from the player.
      */
     public boolean isApproaching(double targetX, double targetZ, long now) {
         if (!Double.isFinite(targetX) || !Double.isFinite(targetZ)) return false;
-        double dx=targetX-waypointX, dz=targetZ-waypointZ;
+        double dx=targetX-x, dz=targetZ-z;
         double distance=Math.hypot(dx,dz);
         if (distance<=1.0e-6) return false;
-        double direction=desiredWaypointHeading(now);
+        double direction=desiredHeading(now);
         double toward=(Math.cos(direction)*dx + Math.sin(direction)*dz)/distance;
         return toward>0.25;
-    }
-
-
-    /**
-     * Advance the horde's abstract locator target independently of physical entities.
-     * This continues while the actual zombie chunks are unloaded and after the virtual
-     * population reaches zero, representing the migrating group rather than one mob.
-     */
-    public void advanceWaypoint(long now, double blocksPerSecond) {
-        if (now <= waypointUpdatedAt) return;
-        double dt = Math.min(5.0, (now - waypointUpdatedAt) / 1000.0);
-        waypointUpdatedAt = now;
-        if (dt <= 0 || blocksPerSecond <= 0 || population <= 0) return;
-        double direction = desiredWaypointHeading(now);
-        double distance = blocksPerSecond * dt;
-        if (hasInterest(now)) distance = Math.min(distance,
-                Math.hypot(soundX - waypointX, soundZ - waypointZ));
-        waypointX += Math.cos(direction) * distance;
-        waypointZ += Math.sin(direction) * distance;
     }
 
     public boolean hear(double originX, double originZ, double loudness, long now) {
@@ -98,13 +70,17 @@ public final class HordeState {
         return true;
     }
 
-    /** Advance in unloaded terrain without force-loading or accumulating hours of offline travel. */
+    /**
+     * Advance the shared migration anchor in unloaded terrain without force-loading or
+     * accumulating hours of offline travel. The caller must first enforce the shared
+     * observation boundary. The anchor continues while any group members survive,
+     * including after pending virtual members have all materialized.
+     */
     public void advance(long now, double blocksPerSecond) {
         if (now <= updatedAt) return;
         double dt = Math.min(5.0, (now-updatedAt)/1000.0);
         updatedAt = now;
-        // The virtual remainder continues migrating after partial materialization; physical walkers are tracked independently.
-        if (pending <= 0 || dt <= 0 || blocksPerSecond <= 0) return;
+        if (population <= 0 || dt <= 0 || blocksPerSecond <= 0) return;
         double direction = heading;
         if (hasInterest(now)) direction = Math.atan2(soundZ-z,soundX-x);
         else { soundX=null; soundZ=null; }
@@ -130,13 +106,12 @@ public final class HordeState {
     public String save() {
         return id+"|"+worldId+"|"+population+"|"+pending+"|"+temperament.name()+"|"
             +x+"|"+z+"|"+heading+"|"+updatedAt+"|"
-            +(soundX==null?"":soundX)+"|"+(soundZ==null?"":soundZ)+"|"+soundExpires+"|"
-            +waypointX+"|"+waypointZ+"|"+waypointUpdatedAt;
+            +(soundX==null?"":soundX)+"|"+(soundZ==null?"":soundZ)+"|"+soundExpires;
     }
     public static HordeState restore(String line) {
         String[] s=line.split("\\|",-1);
-        // 12 fields: original R33 state; 13 fields: R35 entity-waypoint UUID;
-        // 15 fields: R36 independent virtual-horde waypoint position.
+        // 12 fields: R33/current anchor format; 13 fields: R35 entity UUID;
+        // 15 fields: R36 independent waypoint. Legacy trailing locator values are ignored.
         if (s.length!=12 && s.length!=13 && s.length!=15) throw new IllegalArgumentException("Malformed record");
         HordeState h=new HordeState(UUID.fromString(s[0]),UUID.fromString(s[1]),
             Integer.parseInt(s[2]),Temperament.parse(s[4]),Double.parseDouble(s[5]),
@@ -149,13 +124,6 @@ public final class HordeState {
             if (!Double.isFinite(h.soundX) || !Double.isFinite(h.soundZ)) throw new IllegalArgumentException("Invalid noise");
         }
         h.soundExpires=Long.parseLong(s[11]);
-        if (s.length==15) {
-            h.waypointX=Double.parseDouble(s[12]);
-            h.waypointZ=Double.parseDouble(s[13]);
-            h.waypointUpdatedAt=Long.parseLong(s[14]);
-            if (!Double.isFinite(h.waypointX) || !Double.isFinite(h.waypointZ))
-                throw new IllegalArgumentException("Invalid waypoint position");
-        }
         return h;
     }
 }
