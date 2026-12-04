@@ -111,8 +111,9 @@ final class HordeManager {
     }
     int count() {return hordes.size();}
     String status() {
-        int virtual=0;for(HordeState h:hordes.values()) virtual+=h.pending();
-        return "hordes="+hordes.size()+", virtual="+virtual+", physical-created="+spawnedPhysical
+        int virtual=0, loadedMembers=0;for(HordeState h:hordes.values()) virtual+=h.pending();
+        for(HashSet<UUID> members:loadedPhysical.values()) loadedMembers+=members.size();
+        return "hordes="+hordes.size()+", virtual="+virtual+", loaded-members="+loadedMembers+", physical-created="+spawnedPhysical
                 +", viewed-skips="+blockedVisible+", ground-skips="+missingGround
                 +", noise="+soundsAccepted+", warnings="+warningsSent
                 +", lookahead-tickets="+tickets.size()+", lookahead-requests="+requestedChunks
@@ -185,7 +186,6 @@ final class HordeManager {
         for(HordeState h:new ArrayList<>(hordes.values())) {
             World w=Bukkit.getWorld(h.worldId());
             if(w==null) continue;
-            h.advanceWaypoint(now,speed);
             if(nearSomePlayer(w,h.x(),h.z(),512))lastInterest.put(h.id(),now);
             else if(h.pending()>0 && now-lastInterest.getOrDefault(h.id(),now)>=retireAfter
                     && !observation.protectedPoint(w.getUID(),h.x(),h.z(),now)) {
@@ -267,12 +267,12 @@ final class HordeManager {
                 int y=viewer.getBlockY();
                 for(HordeState h:hordes.values()) {
                     if(h.empty() || !h.worldId().equals(player.getWorld().getUID())) continue;
-                    double dx=h.waypointX()-px, dz=h.waypointZ()-pz;
+                    double dx=h.locatorX()-px, dz=h.locatorZ()-pz;
                     if(dx*dx+dz*dz>(double)trackingRange*trackingRange) continue;
                     if(!h.isApproaching(px,pz,System.currentTimeMillis())) continue;
                     UUID waypointId=UUID.nameUUIDFromBytes(
                             ("deadstreets:horde-waypoint:"+h.id()).getBytes(StandardCharsets.UTF_8));
-                    desired.put(waypointId,new LocatorPoint(floorBlock(h.waypointX()),y,floorBlock(h.waypointZ())));
+                    desired.put(waypointId,new LocatorPoint(floorBlock(h.locatorX()),y,floorBlock(h.locatorZ())));
                 }
             }
 
@@ -450,7 +450,10 @@ final class HordeManager {
             double heading=h.desiredHeading(now);
             // Load a short corridor through the buffer toward the horde's direction.
             // Real zombies remain saved physical entities. No virtual entity is moved here.
-            for(int step=0;step<=7;step++) {
+            // Prioritize safe staging chunks 32 and 16 blocks behind the anchor,
+            // then keep a short forward corridor prepared. This gives materialization
+            // an unobserved exterior chunk instead of relying on watched chunks ahead.
+            for(int step=-2;step<=5;step++) {
                 if(sent>=perTick || tickets.size()+inFlight.size()>=maxTickets)break;
                 int cx=(int)Math.floor(ax+Math.cos(heading)*step*16)>>4;
                 int cz=(int)Math.floor(az+Math.sin(heading)*step*16)>>4;
