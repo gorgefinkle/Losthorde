@@ -32,7 +32,7 @@ jobs:
           import re, json, base64, struct
           from zipfile import ZipFile
 
-          jar_path = "target/DeadStreets_R33.jar"
+          jar_path = "target/DeadStreets_R34.jar"
           with ZipFile(jar_path) as jar:
               names = jar.namelist()
               descriptor = jar.read("plugin.yml").decode("utf-8")
@@ -108,12 +108,17 @@ jobs:
               config = jar.read("config.yml").decode("utf-8")
               assert "target-display:" in config and "update-interval-ticks: 3" in config, "Aimed identity display is missing"
               assert "chat-health-bars:" not in config, "Obsolete chat health bars remain"
-              assert "resource-pack:" in config and "DeadStreets-R33-models.zip" in config, "Integrated BetterModel pack delivery URL is missing"
-              assert "r33-infected-model-rework/release-assets/DeadStreets-R33-models.zip" in config, "R33 model pack URL must point at the R33 validation branch"
+              assert "resource-pack:" in config and "DeadStreets-R34-models.zip" in config, "Integrated BetterModel pack delivery URL is missing"
+              assert "r34-horde-guidance-bossbar/release-assets/DeadStreets-R34-models.zip" in config, "R33 model pack URL must point at the R33 validation branch"
           horde = open("src/main/java/dev/deadstreets/paper/HordeManager.java", encoding="utf-8").read()
           warning = open("src/main/java/dev/deadstreets/paper/DeadStreetsPlugin.java", encoding="utf-8").read()
           assert "eta,dist" in horde, "Horde alert does not pass live block distance"
           assert "blocks to the " in warning and "Math.round(distanceBlocks)" in warning, "Horde alert must state rounded block distance and compass direction"
+          guidance = open("src/main/java/dev/deadstreets/core/HordeGuidance.java", encoding="utf-8").read()
+          assert "relativeSector" in guidance and "distanceProgress" in guidance, "Pure horde guidance bearing/range calculations are missing"
+          assert "BarStyle.SEGMENTED_20" in horde and "updateGuidanceBars(nearestHordes,currentlyTrackedHordes)" in horde, "Hordes must expose a live 20-segment guidance BossBar"
+          assert "guidanceStrip(sector)" in horde and "guidance-range" in horde, "Horde BossBar must highlight relative direction and configured range"
+          assert "HordeGuidance.relativeSector" in horde and "HordeGuidance.distanceProgress" in horde, "Horde BossBar does not use tested bearing and distance calculations"
           bridge = open("src/main/java/dev/deadstreets/paper/BetterModelBridge.java", encoding="utf-8").read()
           stack = open("src/main/java/dev/deadstreets/paper/ResourcePackStackBridge.java", encoding="utf-8").read()
           crawler = open("src/main/java/dev/deadstreets/paper/CrawlerManager.java", encoding="utf-8").read()
@@ -211,7 +216,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p plugins
-          cp target/DeadStreets_R33.jar plugins/DeadStreets.jar
+          cp target/DeadStreets_R34.jar plugins/DeadStreets.jar
           test "$(find plugins -maxdepth 1 -type f -name '*.jar' | wc -l)" -eq 1
           echo 'eula=true' > eula.txt
           cat > server.properties <<'EOF'
@@ -238,7 +243,7 @@ jobs:
             echo "Paper did not reach the Dead Streets smoke-test marker."
             exit 1
           fi
-          grep -F 'Dead Streets R33:' logs/latest.log
+          grep -F 'Dead Streets R34:' logs/latest.log
           grep -F 'Native infected smoke test passed' logs/latest.log
           # Exit 124 is expected: timeout stops the otherwise-running server after
           # the plugin's startup smoke marker has been written.
@@ -249,7 +254,7 @@ jobs:
       - name: Run Paper 26.2 with BetterModel and validate imported assets
         run: |
           mkdir -p bettermodel-smoke/plugins
-          cp target/DeadStreets_R33.jar bettermodel-smoke/plugins/DeadStreets.jar
+          cp target/DeadStreets_R34.jar bettermodel-smoke/plugins/DeadStreets.jar
           cp bettermodel.jar bettermodel-smoke/plugins/BetterModel.jar
           mkdir -p bettermodel-smoke/plugins/BetterModel
           unzip -p bettermodel.jar config.yml > bettermodel-smoke/plugins/BetterModel/config.yml
@@ -301,36 +306,36 @@ jobs:
       - name: Upload integrated BetterModel pack for inspection
         uses: actions/upload-artifact@v4
         with:
-          name: DeadStreets-R33-integrated-model-pack
+          name: DeadStreets-R34-integrated-model-pack
           path: bettermodel-smoke/plugins/BetterModel/build.zip
           if-no-files-found: error
           retention-days: 30
       - name: Publish integrated BetterModel pack
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/r33-infected-model-rework'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/r34-horde-guidance-bossbar'
         run: |
           mkdir -p release-assets
-          cp bettermodel-smoke/plugins/BetterModel/build.zip release-assets/DeadStreets-R33-models.zip
+          cp bettermodel-smoke/plugins/BetterModel/build.zip release-assets/DeadStreets-R34-models.zip
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f release-assets/DeadStreets-R33-models.zip
+          git add -f release-assets/DeadStreets-R34-models.zip
           if ! git diff --cached --quiet; then
-            git commit -m "Publish Dead Streets R33 integrated BetterModel pack"
+            git commit -m "Publish Dead Streets R34 integrated BetterModel pack"
             git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
       - name: Package full source
         run: |
           mkdir -p dist
-          cp target/DeadStreets_R33.jar dist/
-          git archive --format=zip --output=dist/DeadStreets_R33-source.zip HEAD
+          cp target/DeadStreets_R34.jar dist/
+          git archive --format=zip --output=dist/DeadStreets_R34-source.zip HEAD
           # The official vanilla skin is generated before Maven and appended so this is a complete rebuildable source archive.
-          zip -q -g dist/DeadStreets_R33-source.zip src/main/resources/bettermodel/zombie_base.png
+          zip -q -g dist/DeadStreets_R34-source.zip src/main/resources/bettermodel/zombie_base.png
           cd dist
-          zip -q DeadStreets-R33-delivery.zip DeadStreets_R33.jar DeadStreets_R33-source.zip
+          zip -q DeadStreets-R34-delivery.zip DeadStreets_R34.jar DeadStreets_R34-source.zip
           cd ..
       - name: Upload test build
         uses: actions/upload-artifact@v4
         with:
-          name: DeadStreets-R33-test-build
-          path: dist/DeadStreets-R33-delivery.zip
+          name: DeadStreets-R34-test-build
+          path: dist/DeadStreets-R34-delivery.zip
           if-no-files-found: error
           retention-days: 30
