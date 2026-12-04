@@ -32,7 +32,7 @@ jobs:
           import re, json, base64, struct
           from zipfile import ZipFile
 
-          jar_path = "target/DeadStreets_R36.jar"
+          jar_path = "target/DeadStreets_R37.jar"
           with ZipFile(jar_path) as jar:
               names = jar.namelist()
               descriptor = jar.read("plugin.yml").decode("utf-8")
@@ -109,8 +109,8 @@ jobs:
               config = jar.read("config.yml").decode("utf-8")
               assert "target-display:" in config and "update-interval-ticks: 3" in config, "Aimed identity display is missing"
               assert "chat-health-bars:" not in config, "Obsolete chat health bars remain"
-              assert "resource-pack:" in config and "DeadStreets-R36-models.zip" in config, "Integrated BetterModel pack delivery URL is missing"
-              assert "r36-virtual-horde-locator-waypoints/release-assets/DeadStreets-R36-models.zip" in config, "R36 model pack URL must point at the R36 release branch"
+              assert "resource-pack:" in config and "DeadStreets-R37-models.zip" in config, "Integrated BetterModel pack delivery URL is missing"
+              assert "r37-horde-anchor-locator-materialization/release-assets/DeadStreets-R37-models.zip" in config, "R37 model pack URL must point at the R37 release branch"
           horde = open("src/main/java/dev/deadstreets/paper/HordeManager.java", encoding="utf-8").read()
           horde_state = open("src/main/java/dev/deadstreets/core/HordeState.java", encoding="utf-8").read()
           waypoint_packets = open("src/main/java/dev/deadstreets/paper/HordeWaypointPackets.java", encoding="utf-8").read()
@@ -118,10 +118,13 @@ jobs:
           assert "HordeWaypointPackets.initialize(plugin)" in horde, "Native virtual waypoint packet bridge must initialize before horde tracking"
           assert "syncHordeWaypoints()" in horde and "HordeWaypointPackets.track" in horde and "HordeWaypointPackets.update" in horde and "HordeWaypointPackets.untrack" in horde, "Hordes must be tracked, updated and removed using native position waypoints"
           assert "tracking-range-blocks" in horde and "UUID.nameUUIDFromBytes" in horde, "Each horde needs a stable UUID waypoint within a configured tracking range"
-          assert "h.waypointX()" in horde and "h.waypointZ()" in horde and "h.isApproaching(px,pz" in horde, "Locator positions must come from an approaching horde's virtual lead, not a mob"
-          assert "advanceWaypoint(now,speed)" in horde and "public void advanceWaypoint" in horde_state, "The virtual horde locator must keep advancing without loaded or materialized zombies"
+          assert "h.locatorX()-px" in horde and "h.locatorZ()-pz" in horde and "h.isApproaching(px,pz" in horde, "Locator positions must use the same shared horde migration anchor, not a separate moving marker or mob"
+          assert "public double locatorX() { return x; }" in horde_state and "public double locatorZ() { return z; }" in horde_state, "The group locator must be an alias of the persisted horde anchor"
+          assert "advanceWaypoint" not in horde and "waypointUpdatedAt" not in horde_state, "A separate waypoint clock must not run ahead of the guarded horde migration"
+          assert "if (population <= 0 || dt <= 0 || blocksPerSecond <= 0) return;" in horde_state, "The group anchor must continue for surviving physical members after virtual members materialize"
           assert "locatorMemberId" not in horde_state and "WAYPOINT_TRANSMIT_RANGE" not in horde and "hordeLocatorTag" not in horde, "Do not attach the horde locator to a nearby zombie"
-          assert "waypointX" in horde_state[horde_state.index("public String save()"):] and "waypointUpdatedAt" in horde_state[horde_state.index("public String save()"):], "Virtual waypoint coordinates and time must persist across restarts"
+          assert "for(int step=-2;step<=5;step++)" in horde, "Prefetch must stage already-generated chunks behind the horde anchor as well as ahead"
+          assert "loaded-members=" in horde, "Horde status must expose loaded physical members for runtime diagnosis"
           assert "ClientboundTrackedWaypointPacket" in waypoint_packets and "addWaypointPosition" in waypoint_packets and "updateWaypointPosition" in waypoint_packets and "removeWaypoint" in waypoint_packets, "Native packet bridge must send real position TRACK/UPDATE/UNTRACK operations"
           assert "net.minecraft.core.Vec3i" in waypoint_packets and "getConnection(handle)" in waypoint_packets and "send.invoke(connection, packet)" in waypoint_packets, "Waypoint packets must be sent to each player's connection directly"
           assert "Paper 26.2 native virtual horde position waypoint packet factories passed TRACK/UPDATE/UNTRACK smoke tests." in warning, "Paper smoke test must validate the native virtual position waypoint API"
@@ -226,7 +229,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p plugins
-          cp target/DeadStreets_R36.jar plugins/DeadStreets.jar
+          cp target/DeadStreets_R37.jar plugins/DeadStreets.jar
           test "$(find plugins -maxdepth 1 -type f -name '*.jar' | wc -l)" -eq 1
           echo 'eula=true' > eula.txt
           cat > server.properties <<'EOF'
@@ -253,7 +256,7 @@ jobs:
             echo "Paper did not reach the Dead Streets smoke-test marker."
             exit 1
           fi
-          grep -F 'Dead Streets R36:' logs/latest.log
+          grep -F 'Dead Streets R37:' logs/latest.log
           grep -F 'Native infected smoke test passed' logs/latest.log
           # Exit 124 is expected: timeout stops the otherwise-running server after
           # the plugin's startup smoke marker has been written.
@@ -264,7 +267,7 @@ jobs:
       - name: Run Paper 26.2 with BetterModel and validate imported assets
         run: |
           mkdir -p bettermodel-smoke/plugins
-          cp target/DeadStreets_R36.jar bettermodel-smoke/plugins/DeadStreets.jar
+          cp target/DeadStreets_R37.jar bettermodel-smoke/plugins/DeadStreets.jar
           cp bettermodel.jar bettermodel-smoke/plugins/BetterModel.jar
           mkdir -p bettermodel-smoke/plugins/BetterModel
           unzip -p bettermodel.jar config.yml > bettermodel-smoke/plugins/BetterModel/config.yml
@@ -316,36 +319,36 @@ jobs:
       - name: Upload integrated BetterModel pack for inspection
         uses: actions/upload-artifact@v4
         with:
-          name: DeadStreets-R36-integrated-model-pack
+          name: DeadStreets-R37-integrated-model-pack
           path: bettermodel-smoke/plugins/BetterModel/build.zip
           if-no-files-found: error
           retention-days: 30
       - name: Publish integrated BetterModel pack
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/r36-virtual-horde-locator-waypoints'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/r37-horde-anchor-locator-materialization'
         run: |
           mkdir -p release-assets
-          cp bettermodel-smoke/plugins/BetterModel/build.zip release-assets/DeadStreets-R36-models.zip
+          cp bettermodel-smoke/plugins/BetterModel/build.zip release-assets/DeadStreets-R37-models.zip
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f release-assets/DeadStreets-R36-models.zip
+          git add -f release-assets/DeadStreets-R37-models.zip
           if ! git diff --cached --quiet; then
-            git commit -m "Publish Dead Streets R36 integrated BetterModel pack"
+            git commit -m "Publish Dead Streets R37 integrated BetterModel pack"
             git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
       - name: Package full source
         run: |
           mkdir -p dist
-          cp target/DeadStreets_R36.jar dist/
-          git archive --format=zip --output=dist/DeadStreets_R36-source.zip HEAD
+          cp target/DeadStreets_R37.jar dist/
+          git archive --format=zip --output=dist/DeadStreets_R37-source.zip HEAD
           # The official vanilla skin is generated before Maven and appended so this is a complete rebuildable source archive.
-          zip -q -g dist/DeadStreets_R36-source.zip src/main/resources/bettermodel/zombie_base.png
+          zip -q -g dist/DeadStreets_R37-source.zip src/main/resources/bettermodel/zombie_base.png
           cd dist
-          zip -q DeadStreets-R36-delivery.zip DeadStreets_R36.jar DeadStreets_R36-source.zip
+          zip -q DeadStreets-R37-delivery.zip DeadStreets_R37.jar DeadStreets_R37-source.zip
           cd ..
       - name: Upload test build
         uses: actions/upload-artifact@v4
         with:
-          name: DeadStreets-R36-test-build
-          path: dist/DeadStreets-R36-delivery.zip
+          name: DeadStreets-R37-test-build
+          path: dist/DeadStreets-R37-delivery.zip
           if-no-files-found: error
           retention-days: 30
