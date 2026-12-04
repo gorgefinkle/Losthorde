@@ -111,7 +111,7 @@ jobs:
               assert "target-display:" in config and "update-interval-ticks: 3" in config, "Aimed identity display is missing"
               assert "chat-health-bars:" not in config, "Obsolete chat health bars remain"
               assert "resource-pack:" in config and "DeadStreets-R38-models.zip" in config, "Integrated BetterModel pack delivery URL is missing"
-              assert "r38-priority-horde-materialization/release-assets/DeadStreets-R38-models.zip" in config, "R38 model pack URL must point at the R37 release branch"
+              assert "r38-priority-horde-materialization/release-assets/DeadStreets-R38-models.zip" in config, "R38 model pack URL must point at the R38 release branch"
           horde = open("src/main/java/dev/deadstreets/paper/HordeManager.java", encoding="utf-8").read()
           horde_state = open("src/main/java/dev/deadstreets/core/HordeState.java", encoding="utf-8").read()
           waypoint_packets = open("src/main/java/dev/deadstreets/paper/HordeWaypointPackets.java", encoding="utf-8").read()
@@ -344,7 +344,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f release-assets/DeadStreets-R38-models.zip
           if ! git diff --cached --quiet; then
-            git commit -m "Publish Dead Streets R37 integrated BetterModel pack"
+            git commit -m "Publish Dead Streets R38 integrated BetterModel pack"
             git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
       - name: Package full source
