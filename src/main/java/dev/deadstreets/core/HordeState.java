@@ -17,6 +17,7 @@ public final class HordeState {
     private Double soundX;
     private Double soundZ;
     private long soundExpires;
+    private UUID locatorMemberId;
 
     public HordeState(UUID id, UUID worldId, int population, Temperament temperament,
                       double x, double z, double heading, long updatedAt) {
@@ -36,6 +37,8 @@ public final class HordeState {
     public double z() { return z; }
     public double heading() { return heading; }
     public long updatedAt() { return updatedAt; }
+    public UUID locatorMemberId() { return locatorMemberId; }
+    public void locatorMemberId(UUID entityId) { this.locatorMemberId = entityId; }
     public boolean hasInterest(long now) { return soundX != null && now < soundExpires; }
     public boolean hasPhysicalWalkers() { return population > pending; }
     public double desiredHeading(long now) {
@@ -85,11 +88,12 @@ public final class HordeState {
     public String save() {
         return id+"|"+worldId+"|"+population+"|"+pending+"|"+temperament.name()+"|"
             +x+"|"+z+"|"+heading+"|"+updatedAt+"|"
-            +(soundX==null?"":soundX)+"|"+(soundZ==null?"":soundZ)+"|"+soundExpires;
+            +(soundX==null?"":soundX)+"|"+(soundZ==null?"":soundZ)+"|"+soundExpires+"|"
+            +(locatorMemberId==null?"":locatorMemberId);
     }
     public static HordeState restore(String line) {
         String[] s=line.split("\\|",-1);
-        if (s.length!=12) throw new IllegalArgumentException("Malformed record");
+        if (s.length!=12 && s.length!=13) throw new IllegalArgumentException("Malformed record");
         HordeState h=new HordeState(UUID.fromString(s[0]),UUID.fromString(s[1]),
             Integer.parseInt(s[2]),Temperament.parse(s[4]),Double.parseDouble(s[5]),
             Double.parseDouble(s[6]),Double.parseDouble(s[7]),Long.parseLong(s[8]));
@@ -101,6 +105,7 @@ public final class HordeState {
             if (!Double.isFinite(h.soundX) || !Double.isFinite(h.soundZ)) throw new IllegalArgumentException("Invalid noise");
         }
         h.soundExpires=Long.parseLong(s[11]);
+        if (s.length==13 && !s[12].isBlank()) h.locatorMemberId=UUID.fromString(s[12]);
         return h;
     }
 }
