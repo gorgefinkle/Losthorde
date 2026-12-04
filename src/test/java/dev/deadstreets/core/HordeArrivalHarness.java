@@ -31,6 +31,11 @@ public final class HordeArrivalHarness {
         ok(materialized,"horde must materialize at the player's arrival boundary");
         ok(visibleArrival,"an existing horde may materialize even when its loaded arrival chunk is visible");
         ok(h.pending()==84,"one materialization consumes one virtual member");
+        HordeState transaction=new HordeState(UUID.randomUUID(),world,2,Temperament.DOCILE,0,0,0,start);
+        transaction.materialized();
+        transaction.undoMaterialized();
+        ok(transaction.pending()==2,"a failed state-file commit restores the queued horde member");
+        ok(HordeState.restore(transaction.save()).pending()==2,"the restored queue is unchanged after rollback");
         ok(h.x()<350,"virtual remainder continues migrating after a physical member materializes");
         ok(h.population()==85,"materialization does not alter population");
         ok(h.x()>=224 && h.x()<=260,"virtual anchor remains outside player visibility");
@@ -39,7 +44,6 @@ public final class HordeArrivalHarness {
         ok(!HordeArrivalPolicy.eligibleMaterialization(1025,true,true),"horde activation remains distance bounded");
         ok(!HordeArrivalPolicy.eligibleMaterialization(220,false,true),"an unloaded chunk is never generated just to materialize a horde");
         ok(!HordeArrivalPolicy.eligibleMaterialization(220,true,false),"horde waits until the player's arrival boundary");
-        ok(!HordeArrivalPolicy.eligibleMaterialization(220,false,true),"observed terrain never eligible");
         ok(!HordeArrivalPolicy.steerPhysical(1200),"navigation remains distance bounded");
         // All 30 players protect the same chunk; no per-player spawn multiplicity.
         for(int i=0;i<30;i++) guard.observe(UUID.randomUUID(),world,500+i*2,500,0,0,10,start+700_000);
