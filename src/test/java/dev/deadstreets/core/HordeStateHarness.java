@@ -45,20 +45,23 @@ public final class HordeStateHarness {
         check(restored.x()-pos<3.76); // downtime is capped to five simulated seconds
         restored.materialized();restored.materialized();
         check(restored.pending()==18 && restored.population()==20);
-        double waypointBeforeMaterialized=restored.waypointX();
-        while(restored.pending()>0) restored.materialized();
-        restored.advanceWaypoint(10_006_000L,1.0);
-        check(restored.waypointX()>waypointBeforeMaterialized,
-                "group locator keeps moving after all zombies are materialized");
         double anchor=restored.x();
         restored.advance(10_005_000L,1.0);
-        check(restored.x()>anchor); // virtual remainder keeps migrating after partial materialization
+        check(restored.x()>anchor); // the remaining virtual population continues migrating
+        check(HordeState.restore(restored.save()).pending()==18);
+        double waypointBeforeFullyMaterialized=restored.waypointX();
+        while(restored.pending()>0) restored.materialized();
+        restored.advanceWaypoint(10_006_000L,1.0);
+        check(restored.waypointX()>waypointBeforeFullyMaterialized,
+                "group locator keeps moving after all zombies are materialized");
         restored.died();
         check(restored.population()==19);
-        check(HordeState.restore(restored.save()).pending()==18);
-        restored.died(); // all physical zombies dead, virtual remainder may migrate again
-        restored.advance(10_010_000L,1.0);
-        check(restored.x()>anchor);
+        restored.died();
+        check(restored.population()==18 && restored.pending()==0);
+        double waypointAfterDeaths=restored.waypointX();
+        restored.advanceWaypoint(10_011_000L,1.0);
+        check(restored.waypointX()>waypointAfterDeaths,
+                "group locator remains active while physical horde members survive");
         HordeState frenzied=new HordeState(UUID.randomUUID(),world,5,Temperament.FRENZIED,0,0,0,0);
         check(frenzied.hear(125,0,1,1));
         check(!frenzied.hear(130,0,1,1));
