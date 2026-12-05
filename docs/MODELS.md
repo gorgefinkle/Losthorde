@@ -1,15 +1,16 @@
-# Infected rendering (R33)
+# Infected rendering (R40)
 
 Dead Streets uses BetterModel for custom Crawler and Hulk geometry/animation. Both remain textured with the bundled official Minecraft 26.2 adult zombie skin, addressed through the dedicated Dead Streets atlas sprite. The resource pack remains a source in the single ResourcePackManager merge together with QualityArmory and MTVehicles.
 
-## R33 model corrections
+## R40 limb symmetry corrections
 
-- Crawler arms are rotated into a forward-reaching prone pose; the previous upright arm swing made them point backward after the body was rotated horizontal.
-- Crawler and Hulk feet are child bones of their corresponding animated leg bones. There is no independent foot cycle to drift out of sync.
-- The left-side limb faces use the same known-good zombie atlas panels as their matching right-side limbs, with a tiny UV offset so the pack injector can still audit every model part independently.
-- Hulk proportions have been rebuilt around a broad torso, oversized shoulders, heavier forearms, fists, thicker legs and larger boots. Its walk cycle is slower and more weighted; it is not simply a scaled-up runner.
+- Crawler and Hulk left-side arms, hands, forearms, fists, legs, and boots are rebuilt by mirroring the matching right-side geometry. Paired dimensions, pivots, and face layouts are exact matches.
+- Each left/right pair now uses identical per-face UV coordinates and the same texture source. The former 0.25-pixel left-side UV offsets have been removed; they were only a workaround for the old UV-based pack-part identity matcher.
+- R39's stable BetterModel item identities make those UV offsets unnecessary. Part identity is carried by the item names instead of subtly shifting the skin mapping.
+- Alternating gait keyframes remain separate so paired limbs still move in an opposing cycle. Geometry and texture symmetry do not mean both limbs should animate in lockstep.
+- Crawler foot bones remain children of their corresponding animated leg bones; Hulk feet continue to inherit their leg motion.
 
-The server-side tests validate model structure, UV signatures, the forward crawler arm rotations, the broad Hulk silhouette and the foot-bone hierarchy. They do not prove a successful real-client render; a Minecraft client test remains necessary.
+The build verifies mirrored bounds, mirrored pivots, identical UVs on all six faces, and matching texture indices for every paired limb. These data checks do not prove a successful real-client render; an in-game Minecraft client check remains necessary.
 
 ## Infected models
 
