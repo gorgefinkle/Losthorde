@@ -185,7 +185,7 @@ jobs:
           assert "final items atlas" in pack_hook, "Generated-pack audit must verify the items atlas"
           assert 'String oldAtlasPath = "assets/minecraft/atlases/blocks.json"' in pack_hook, "Obsolete blocks-atlas alias cleanup is missing"
           assert 'ZipEntry oldBlocksAtlas = zip.getEntry("assets/minecraft/atlases/blocks.json")' in pack_hook, "Final-pack audit must inspect blocks.json for an obsolete alias, not reject the valid items-atlas alias"
-          assert "expectedUvSignatures()" in pack_hook and "matchingUvSignature(model, expectedUv)" in pack_hook, "BetterModel model discovery must work with obfuscated filenames by matching model UV geometry"
+          assert "BetterModelPartIdentity.itemIdFromPath(itemPath)" in pack_hook and "expectedUvByItemId()" in pack_hook and "matchingUvSignature(model, expectedUv)" in pack_hook, "Stable BetterModel item IDs must lead, with UV fallback for fully obfuscated item filenames"
           assert "internalPlaceholderImages()" in pack_hook and "Arrays.equals(image, placeholderImage)" in pack_hook, "BetterModel pack audit must prove embedded placeholder image bytes are not exported"
           identity = open("src/main/java/dev/deadstreets/core/BetterModelPartIdentity.java", encoding="utf-8").read()
           assert "BetterModelPartIdentity.itemIdFromPath(itemPath)" in pack_hook, "Stable BetterModel item IDs must be the primary model-part identity"
