@@ -134,10 +134,10 @@ jobs:
                   arm_skin_parts = ("arm_left", "arm_right", "hulk_forearm_left", "hulk_forearm_right", "hulk_fist_left", "hulk_fist_right")
                   for element_name in arm_skin_parts:
                       for face in ("north", "south", "east", "west"):
-                          assert elements[element_name]["faces"][face]["uv"][1:] == [24, 32], f"{path} {element_name} {face} repeats the sleeve band instead of skin-only UVs"
+                          assert [elements[element_name]["faces"][face]["uv"][1], elements[element_name]["faces"][face]["uv"][3]] == [24, 32], f"{path} {element_name} {face} repeats the sleeve band instead of skin-only UVs"
                   for element_name in ("hulk_shoulder_left", "hulk_shoulder_right"):
                       for face in ("north", "south", "east", "west"):
-                          assert elements[element_name]["faces"][face]["uv"][1:] == [20, 32], f"{path} {element_name} should be the only arm part retaining sleeve UVs"
+                          assert [elements[element_name]["faces"][face]["uv"][1], elements[element_name]["faces"][face]["uv"][3]] == [20, 32], f"{path} {element_name} should be the only arm part retaining sleeve UVs"
                   if animation == "heavy_walk":
                       abdomen, torso, legs = elements["hulk_abdomen"], elements["torso"], elements["leg_left"]
                       assert abs(abdomen["to"][1] - torso["from"][1]) < 1e-5, "Hulk lower torso must meet the chest at its lower edge"
