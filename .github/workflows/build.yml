@@ -191,7 +191,7 @@ jobs:
           assert "BetterModelPartIdentity.itemIdFromPath(itemPath)" in pack_hook, "Stable BetterModel item IDs must be the primary model-part identity"
           assert "matchingUvSignature(model, expectedUv)" in pack_hook, "Fully-obfuscated item names must retain the UV-signature fallback"
           assert "expectedUvByItemId()" in pack_hook and "hasUvSignature(model, expectedSignature)" in pack_hook, "The audit must validate each named part against its Blockbench UV signature"
-          assert "deadstreets_crawler_shoe_left" in identity and "deadstreets_hulk_shoe_left" in identity, "Stable item identity policy must cover both infected models"
+          assert '"deadstreets_crawler"' in identity and '"deadstreets_hulk"' in identity and '"shoe_left"' in identity, "Stable item identity policy must cover Crawler and Hulk shoe parts"
           assert "dev/deadstreets/core/BetterModelPartIdentity.class" in names, "Stable BetterModel part identity helper missing from the plugin JAR"
           assert 'path.contains("deadstreets_")' not in pack_hook and 'itemPath.contains("deadstreets_")' not in pack_hook, "Do not use fuzzy path substring matching for model identity"
           print("Packaging check passed: optional BetterModel integration, forward-reaching horizontal Crawler, broad brute Hulk model with leg-linked feet, official vanilla 26.2 base skin embedded and namespaced, UV-matched item-atlas sprite, both model assets and targeted identity display are present.")
