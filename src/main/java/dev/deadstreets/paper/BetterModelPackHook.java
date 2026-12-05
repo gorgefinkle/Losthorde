@@ -1,5 +1,6 @@
 package dev.deadstreets.paper;
 
+import dev.deadstreets.core.BetterModelPartIdentity;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
