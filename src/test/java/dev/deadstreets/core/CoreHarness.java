@@ -10,6 +10,14 @@ public final class CoreHarness {
     private static int assertions=0;
     private static void check(boolean yes, String what) { if(!yes) throw new AssertionError(what); assertions++; }
     public static void main(String[] args) {
+        var betterModelIds = BetterModelPartIdentity.expectedItemIds();
+        check(betterModelIds.size()==18, "eighteen stable BetterModel item IDs");
+        check(BetterModelPartIdentity.itemIdFromPath("assets/bettermodel/items/c/deadstreets_crawler_shoe_left.json")
+                .equals("deadstreets_crawler_shoe_left"), "resolve a generated item path with an obfuscated model filename");
+        check(BetterModelPartIdentity.itemIdFromPath("assets/bettermodel/items/abc/a.json")==null,
+                "fully obfuscated item filename falls back to geometry matching");
+        check(BetterModelPartIdentity.partName("deadstreets_hulk_shirt_trim").equals("shirt_trim"),
+                "part identity strips the model prefix only");
         var rules = new SpawnerCycle.Rules(2,5,30,60,16,60_000);
         var rnd = new SplittableRandom(1234);
         var c = new SpawnerCycle();
