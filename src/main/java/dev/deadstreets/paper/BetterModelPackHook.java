@@ -283,11 +283,18 @@ final class BetterModelPackHook {
                 JsonObject resolution = model.getAsJsonObject("resolution");
                 double divisorX = resolution.get("width").getAsDouble() / 16.0;
                 double divisorY = resolution.get("height").getAsDouble() / 16.0;
+                Map<String, JsonObject> elementsByName = new java.util.HashMap<>();
                 for (JsonElement element : model.getAsJsonArray("elements")) {
                     JsonObject part = element.getAsJsonObject();
-                    String itemId = modelName + "_" + part.get("name").getAsString();
-                    if (!BetterModelPartIdentity.expectedItemIds().contains(itemId))
-                        throw new IOException("Unexpected Blockbench body part identity: " + itemId);
+                    elementsByName.put(part.get("name").getAsString(), part);
+                }
+                for (JsonElement groupElement : model.getAsJsonArray("groups")) {
+                    JsonObject group = groupElement.getAsJsonObject();
+                    String partName = group.get("name").getAsString();
+                    String itemId = modelName + "_" + partName;
+                    if (!BetterModelPartIdentity.expectedItemIds().contains(itemId)) continue;
+                    JsonObject part = elementsByName.get(partName);
+                    if (part == null) throw new IOException("Missing cube for Blockbench bone group " + itemId);
                     JsonObject faces = part.getAsJsonObject("faces");
                     JsonElement north = faces.get("north");
                     if (north == null || !north.isJsonObject() || !north.getAsJsonObject().has("uv"))
@@ -296,6 +303,7 @@ final class BetterModelPackHook {
                     if (expected.putIfAbsent(itemId, signature) != null)
                         throw new IOException("Duplicate Blockbench body-part identity " + itemId);
                 }
+            }
             }
         }
         if (!expected.keySet().equals(BetterModelPartIdentity.expectedItemIds()))
