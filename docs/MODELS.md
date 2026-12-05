@@ -1,10 +1,13 @@
-# Infected rendering (R40)
+# Infected rendering (R41)
 
 Dead Streets uses BetterModel for custom Crawler and Hulk geometry/animation. Both remain textured with the bundled official Minecraft 26.2 adult zombie skin, addressed through the dedicated Dead Streets atlas sprite. The resource pack remains a source in the single ResourcePackManager merge together with QualityArmory and MTVehicles.
 
-## R40 limb symmetry corrections
+## R41 anatomy, animation and limb symmetry corrections
 
 - Crawler and Hulk left-side arms, hands, forearms, fists, legs, and boots are rebuilt by mirroring the matching right-side geometry. Paired dimensions, pivots, and face layouts are exact matches.
+- Hulk's head is tucked into a forward hunch; the chest is broader than the abdomen, the forearms and fists are heavier, and the legs are shorter and thicker.
+- Hulk shoulder caps are children of the arm bones, so they follow the arm gait instead of separating from the upper arms.
+- Hulk model bounds were fitted against the heavy-walk animation at its maximum vertical extent; at the configured 1.53846 scale the animated visual height is three blocks.
 - Each left/right pair now uses identical per-face UV coordinates and the same texture source. The former 0.25-pixel left-side UV offsets have been removed; they were only a workaround for the old UV-based pack-part identity matcher.
 - R39's stable BetterModel item identities make those UV offsets unnecessary. Part identity is carried by the item names instead of subtly shifting the skin mapping.
 - Alternating gait keyframes remain separate so paired limbs still move in an opposing cycle. Geometry and texture symmetry do not mean both limbs should animate in lockstep.
