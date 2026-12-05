@@ -1,6 +1,8 @@
 package dev.deadstreets.core;
 
+import java.util.Collections;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -9,7 +11,7 @@ import java.util.Set;
  * the imported bone names. UV matching remains a fallback for fully obfuscated packs.
  */
 public final class BetterModelPartIdentity {
-    private static final Set<String> PARTS = Set.of(
+    private static final List<String> PARTS = List.of(
             "head", "torso",
             "arm_left", "arm_right",
             "leg_left", "leg_right",
@@ -23,7 +25,7 @@ public final class BetterModelPartIdentity {
         for (String model : new String[]{"deadstreets_crawler", "deadstreets_hulk"}) {
             for (String part : PARTS) ids.add(model + "_" + part);
         }
-        return Set.copyOf(ids);
+        return Collections.unmodifiableSet(ids);
     }
 
     /** Returns the known part ID from a generated item resource path, or null if obfuscated. */
