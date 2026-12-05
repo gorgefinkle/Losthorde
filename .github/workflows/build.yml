@@ -32,7 +32,7 @@ jobs:
           import re, json, base64, struct
           from zipfile import ZipFile
 
-          jar_path = "target/DeadStreets_R39.jar"
+          jar_path = "target/DeadStreets_R40.jar"
           with ZipFile(jar_path) as jar:
               names = jar.namelist()
               descriptor = jar.read("plugin.yml").decode("utf-8")
@@ -93,15 +93,40 @@ jobs:
                       "head": [8, 8, 16, 16],
                       "torso": [20, 20, 28, 32],
                       "arm_right": [44, 20, 48, 32],
-                      "arm_left": [44, 20.25, 48, 32.25],
+                      "arm_left": [44, 20, 48, 32],
                       "leg_right": [4, 20, 8, 32],
-                      "leg_left": [4, 20.25, 8, 32.25],
+                      "leg_left": [4, 20, 8, 32],
                       "shirt_trim": [20, 36, 28, 39],
                       "shoe_right": [4, 30, 8, 32],
-                      "shoe_left": [4.25, 30, 8.25, 32],
+                      "shoe_left": [4, 30, 8, 32],
                   }
                   for element_name, uv in expected_uvs.items():
                       assert elements[element_name]["faces"]["north"]["uv"] == uv, f"{path} {element_name} is not mapped to the vanilla zombie atlas"
+                  symmetric_pairs = [
+                      ("arm_left", "arm_right"),
+                      ("leg_left", "leg_right"),
+                      ("shoe_left", "shoe_right"),
+                  ]
+                  if animation == "crawl":
+                      symmetric_pairs.append(("crawler_hand_left", "crawler_hand_right"))
+                  else:
+                      symmetric_pairs.extend([
+                          ("hulk_shoulder_left", "hulk_shoulder_right"),
+                          ("hulk_forearm_left", "hulk_forearm_right"),
+                          ("hulk_fist_left", "hulk_fist_right"),
+                      ])
+                  for left_name, right_name in symmetric_pairs:
+                      left, right = elements[left_name], elements[right_name]
+                      assert left["from"] == [-right["to"][0], right["from"][1], right["from"][2]], f"{path}: {left_name} bounds must mirror {right_name}"
+                      assert left["to"] == [-right["from"][0], right["to"][1], right["to"][2]], f"{path}: {left_name} bounds must mirror {right_name}"
+                      assert left["origin"] == [-right["origin"][0], right["origin"][1], right["origin"][2]], f"{path}: {left_name} pivot must mirror {right_name}"
+                      for face in ("north", "east", "south", "west", "up", "down"):
+                          assert left["faces"][face]["uv"] == right["faces"][face]["uv"], f"{path}: {left_name} {face} UV must exactly match {right_name}"
+                          assert left["faces"][face].get("texture", 0) == right["faces"][face].get("texture", 0), f"{path}: {left_name} {face} texture must exactly match {right_name}"
+                  for base_name in ("arm", "leg", "shoe"):
+                      left_group, right_group = group_by_name[base_name+"_left"], group_by_name[base_name+"_right"]
+                      assert left_group["origin"] == [-right_group["origin"][0], right_group["origin"][1], right_group["origin"][2]], f"{path}: {base_name} bone pivots must mirror"
+                      assert left_group.get("rotation", [0,0,0]) == right_group.get("rotation", [0,0,0]), f"{path}: {base_name} bind rotations must match"
               assert "dev/deadstreets/paper/BetterModelBridge.class" in names, "BetterModel bridge missing"
               assert "dev/deadstreets/paper/BetterModelPackHook.class" in names, "BetterModel native pack hook missing"
               assert "dev/deadstreets/paper/ZombieIdentityManager.class" in names, "Targeted identity manager missing"
@@ -110,8 +135,8 @@ jobs:
               config = jar.read("config.yml").decode("utf-8")
               assert "target-display:" in config and "update-interval-ticks: 3" in config, "Aimed identity display is missing"
               assert "chat-health-bars:" not in config, "Obsolete chat health bars remain"
-              assert "resource-pack:" in config and "DeadStreets-R39-models.zip" in config, "Integrated BetterModel pack delivery URL is missing"
-              assert "r39-bettermodel-identity-pack-injection/release-assets/DeadStreets-R39-models.zip" in config, "R39 model pack URL must point at the R39 release branch"
+              assert "resource-pack:" in config and "DeadStreets-R40-models.zip" in config, "Integrated BetterModel pack delivery URL is missing"
+              assert "r40-hulk-crawler-limb-symmetry/release-assets/DeadStreets-R40-models.zip" in config, "R40 model pack URL must point at the R40 release branch"
           horde = open("src/main/java/dev/deadstreets/paper/HordeManager.java", encoding="utf-8").read()
           horde_state = open("src/main/java/dev/deadstreets/core/HordeState.java", encoding="utf-8").read()
           waypoint_packets = open("src/main/java/dev/deadstreets/paper/HordeWaypointPackets.java", encoding="utf-8").read()
@@ -247,7 +272,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p plugins
-          cp target/DeadStreets_R39.jar plugins/DeadStreets.jar
+          cp target/DeadStreets_R40.jar plugins/DeadStreets.jar
           test "$(find plugins -maxdepth 1 -type f -name '*.jar' | wc -l)" -eq 1
           echo 'eula=true' > eula.txt
           cat > server.properties <<'EOF'
@@ -274,7 +299,7 @@ jobs:
             echo "Paper did not reach the Dead Streets smoke-test marker."
             exit 1
           fi
-          grep -F 'Dead Streets R39:' logs/latest.log
+          grep -F 'Dead Streets R40:' logs/latest.log
           grep -F 'Native infected smoke test passed' logs/latest.log
           # Exit 124 is expected: timeout stops the otherwise-running server after
           # the plugin's startup smoke marker has been written.
@@ -285,7 +310,7 @@ jobs:
       - name: Run Paper 26.2 with BetterModel and validate imported assets
         run: |
           mkdir -p bettermodel-smoke/plugins
-          cp target/DeadStreets_R39.jar bettermodel-smoke/plugins/DeadStreets.jar
+          cp target/DeadStreets_R40.jar bettermodel-smoke/plugins/DeadStreets.jar
           cp bettermodel.jar bettermodel-smoke/plugins/BetterModel.jar
           mkdir -p bettermodel-smoke/plugins/BetterModel
           unzip -p bettermodel.jar config.yml > bettermodel-smoke/plugins/BetterModel/config.yml
@@ -337,16 +362,16 @@ jobs:
       - name: Upload integrated BetterModel pack for inspection
         uses: actions/upload-artifact@v4
         with:
-          name: DeadStreets-R39-integrated-model-pack
+          name: DeadStreets-R40-integrated-model-pack
           path: bettermodel-smoke/plugins/BetterModel/build.zip
           if-no-files-found: error
           retention-days: 30
       - name: Publish integrated BetterModel pack
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/r39-bettermodel-identity-pack-injection'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/r40-hulk-crawler-limb-symmetry'
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/deadstreets-pack"
-          cp bettermodel-smoke/plugins/BetterModel/build.zip "$RUNNER_TEMP/deadstreets-pack/DeadStreets-R39-models.zip"
+          cp bettermodel-smoke/plugins/BetterModel/build.zip "$RUNNER_TEMP/deadstreets-pack/DeadStreets-R40-models.zip"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           published=0
@@ -354,13 +379,13 @@ jobs:
             git fetch origin "$GITHUB_REF_NAME"
             git reset --hard "origin/$GITHUB_REF_NAME"
             mkdir -p release-assets
-            cp "$RUNNER_TEMP/deadstreets-pack/DeadStreets-R39-models.zip" release-assets/DeadStreets-R39-models.zip
-            git add -f release-assets/DeadStreets-R39-models.zip
+            cp "$RUNNER_TEMP/deadstreets-pack/DeadStreets-R40-models.zip" release-assets/DeadStreets-R40-models.zip
+            git add -f release-assets/DeadStreets-R40-models.zip
             if git diff --cached --quiet; then
               published=1
               break
             fi
-            git commit -m "Publish Dead Streets R39 integrated BetterModel pack"
+            git commit -m "Publish Dead Streets R40 integrated BetterModel pack"
             if git push origin "HEAD:${GITHUB_REF_NAME}"; then
               published=1
               break
@@ -370,17 +395,17 @@ jobs:
       - name: Package full source
         run: |
           mkdir -p dist
-          cp target/DeadStreets_R39.jar dist/
-          git archive --format=zip --output=dist/DeadStreets_R39-source.zip HEAD
+          cp target/DeadStreets_R40.jar dist/
+          git archive --format=zip --output=dist/DeadStreets_R40-source.zip HEAD
           # The official vanilla skin is generated before Maven and appended so this is a complete rebuildable source archive.
-          zip -q -g dist/DeadStreets_R39-source.zip src/main/resources/bettermodel/zombie_base.png
+          zip -q -g dist/DeadStreets_R40-source.zip src/main/resources/bettermodel/zombie_base.png
           cd dist
-          zip -q DeadStreets-R39-delivery.zip DeadStreets_R39.jar DeadStreets_R39-source.zip
+          zip -q DeadStreets-R40-delivery.zip DeadStreets_R40.jar DeadStreets_R40-source.zip
           cd ..
       - name: Upload test build
         uses: actions/upload-artifact@v4
         with:
-          name: DeadStreets-R39-test-build
-          path: dist/DeadStreets-R39-delivery.zip
+          name: DeadStreets-R40-test-build
+          path: dist/DeadStreets-R40-delivery.zip
           if-no-files-found: error
           retention-days: 30
