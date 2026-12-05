@@ -152,44 +152,64 @@ jobs:
                       assert abs(abdomen["to"][1] - torso["from"][1]) < 1e-5, "Hulk lower torso must meet the chest at its lower edge"
                       assert abdomen["from"][0] > torso["from"][0] and abdomen["to"][0] < torso["to"][0], "Hulk lower torso must taper beneath the broader chest"
                       assert abdomen["from"][2] <= legs["from"][2] - 0.5, "Hulk lower torso must sit ahead of the thighs, not disappear behind them"
-                      # Compare transformed abdomen corners against transformed thigh tops at every gait keyframe.
+                      # Use oriented-box SAT, not AABBs: the abdomen and thighs rotate about different pivots.
                       import math
-                      def rotate_point(point, pivot, angles):
-                          x, y, z = [point[i] - pivot[i] for i in range(3)]
+                      def matmul(a, b):
+                          return [[sum(a[i][k]*b[k][j] for k in range(3)) for j in range(3)] for i in range(3)]
+                      def matvec(a, v):
+                          return [sum(a[i][k]*v[k] for k in range(3)) for i in range(3)]
+                      def rotation_matrix(angles):
                           ax, ay, az = [math.radians(float(v)) for v in angles]
                           cx, sx, cy, sy, cz, sz = math.cos(ax), math.sin(ax), math.cos(ay), math.sin(ay), math.cos(az), math.sin(az)
-                          # Blockbench XYZ rotations: X then Y then Z.
-                          y, z = cx*y - sx*z, sx*y + cx*z
-                          x, z = cy*x + sy*z, -sy*x + cy*z
-                          x, y = cz*x - sz*y, sz*x + cz*y
-                          return [x+pivot[0], y+pivot[1], z+pivot[2]]
+                          rx = [[1,0,0],[0,cx,-sx],[0,sx,cx]]
+                          ry = [[cy,0,sy],[0,1,0],[-sy,0,cy]]
+                          rz = [[cz,-sz,0],[sz,cz,0],[0,0,1]]
+                          return matmul(rz,matmul(ry,rx))
+                      def add_anim_rotation(group, animator, time):
+                          key = min(animator["keyframes"], key=lambda k: abs(float(k["time"])-time))
+                          angles = [float(v) for v in group["rotation"]]
+                          dp = key["data_points"][0]
+                          angles = [angles[i] + float(dp.get(axis,0)) for i,axis in enumerate(("x","y","z"))]
+                          return angles
+                      def oriented_box(element, group, angles):
+                          er = rotation_matrix(element.get("rotation",[0,0,0]))
+                          gr = rotation_matrix(angles)
+                          center = [(element["from"][i]+element["to"][i])/2 for i in range(3)]
+                          local = [center[i]-element["origin"][i] for i in range(3)]
+                          p = matvec(er,local)
+                          p = [p[i]+element["origin"][i] for i in range(3)]
+                          local = [p[i]-group["origin"][i] for i in range(3)]
+                          p = matvec(gr,local)
+                          center_world = [p[i]+group["origin"][i] for i in range(3)]
+                          return center_world,matmul(gr,er),[(element["to"][i]-element["from"][i])/2 for i in range(3)]
+                      def intersects(a,b):
+                          ca,ra,ha = a
+                          cb,rb,hb = b
+                          axes = [ra[i] for i in range(3)] + [rb[i] for i in range(3)]
+                          for i in range(3):
+                              for j in range(3):
+                                  x = [ra[1][i]*rb[2][j]-ra[2][i]*rb[1][j],
+                                       ra[2][i]*rb[0][j]-ra[0][i]*rb[2][j],
+                                       ra[0][i]*rb[1][j]-ra[1][i]*rb[0][j]]
+                                  n = math.sqrt(sum(v*v for v in x))
+                                  if n > 1e-8: axes.append([v/n for v in x])
+                          delta = [cb[i]-ca[i] for i in range(3)]
+                          for axis in axes:
+                              ra_proj = sum(ha[i]*abs(sum(axis[k]*ra[k][i] for k in range(3))) for i in range(3))
+                              rb_proj = sum(hb[i]*abs(sum(axis[k]*rb[k][i] for k in range(3))) for i in range(3))
+                              distance = abs(sum(delta[k]*axis[k] for k in range(3)))
+                              if distance > ra_proj+rb_proj+1e-5: return False
+                          return True
                       torso_group = group_by_name["torso"]
-                      torso_anim = gait["animators"][torso_group["uuid"]]["keyframes"]
-                      abdomen_min_world = float("inf")
-                      for key in torso_anim:
-                          angles = [float(v) for v in torso_group["rotation"]]
-                          angles[0] += float(key["data_points"][0]["x"])
-                          for x in (abdomen["from"][0], abdomen["to"][0]):
-                              for y in (abdomen["from"][1], abdomen["to"][1]):
-                                  for z in (abdomen["from"][2], abdomen["to"][2]):
-                                      p = rotate_point([x,y,z], abdomen["origin"], abdomen.get("rotation",[0,0,0]))
-                                      p = rotate_point(p, torso_group["origin"], angles)
-                                      abdomen_min_world = min(abdomen_min_world, p[1])
-                      animated_leg_top = float("-inf")
-                      for side in ("left", "right"):
-                          leg = elements["leg_" + side]
-                          leg_group = group_by_name["leg_" + side]
-                          leg_anim = gait["animators"][leg_group["uuid"]]["keyframes"]
-                          for key in leg_anim:
-                              angles = [float(v) for v in leg_group["rotation"]]
-                              angles[0] += float(key["data_points"][0]["x"])
-                              for x in (leg["from"][0], leg["to"][0]):
-                                  for y in (leg["from"][1], leg["to"][1]):
-                                      for z in (leg["from"][2], leg["to"][2]):
-                                          p = rotate_point([x,y,z], leg["origin"], leg.get("rotation",[0,0,0]))
-                                          p = rotate_point(p, leg_group["origin"], angles)
-                                          animated_leg_top = max(animated_leg_top, p[1])
-                      assert abdomen_min_world >= animated_leg_top + 0.2, "Hulk upper torso/abdomen clips through the animated leg envelope during heavy_walk"
+                      torso_anim = gait["animators"][torso_group["uuid"]]
+                      gait_times = sorted({float(k["time"]) for k in torso_anim["keyframes"]})
+                      for side in ("left","right"):
+                          leg_group = group_by_name["leg_"+side]
+                          leg_anim = gait["animators"][leg_group["uuid"]]
+                          for time in gait_times:
+                              torso_box = oriented_box(abdomen,torso_group,add_anim_rotation(torso_group,torso_anim,time))
+                              leg_box = oriented_box(elements["leg_"+side],leg_group,add_anim_rotation(leg_group,leg_anim,time))
+                              assert not intersects(torso_box,leg_box), f"Hulk abdomen intersects animated {side} thigh at t={time}"
                       arm_top_faces = {
                           "arm_left": (24, 28), "arm_right": (24, 28),
                           "hulk_forearm_left": (26, 30), "hulk_forearm_right": (26, 30),
