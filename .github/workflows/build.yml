@@ -152,6 +152,29 @@ jobs:
                       assert abs(abdomen["to"][1] - torso["from"][1]) < 1e-5, "Hulk lower torso must meet the chest at its lower edge"
                       assert abdomen["from"][0] > torso["from"][0] and abdomen["to"][0] < torso["to"][0], "Hulk lower torso must taper beneath the broader chest"
                       assert abdomen["from"][2] <= legs["from"][2] - 0.5, "Hulk lower torso must sit ahead of the thighs, not disappear behind them"
+                      # Check the minimum torso world-Y through both heavy-walk torso keyframes.
+                      import math
+                      torso_group = group_by_name["torso"]
+                      torso_anim = gait["animators"][torso_group["uuid"]]["keyframes"]
+                      pivot_y, pivot_z = torso_group["origin"][1], torso_group["origin"][2]
+                      leg_top = max(elements["leg_left"]["to"][1], elements["leg_right"]["to"][1])
+                      transformed_bottoms = []
+                      for key in torso_anim:
+                          angle = math.radians(float(key["data_points"][0]["x"]) + torso_group["rotation"][0])
+                          c, sn = math.cos(angle), math.sin(angle)
+                          for y in (abdomen["from"][1], abdomen["to"][1]):
+                              for z in (abdomen["from"][2], abdomen["to"][2]):
+                                  transformed_bottoms.append(pivot_y + c*(y-pivot_y) - sn*(z-pivot_z))
+                      assert min(transformed_bottoms) >= leg_top + 0.2, "Hulk upper torso/abdomen clips through the legs during heavy_walk"
+                      arm_top_faces = {
+                          "arm_left": (24, 28), "arm_right": (24, 28),
+                          "hulk_forearm_left": (26, 30), "hulk_forearm_right": (26, 30),
+                          "hulk_fist_left": (28, 32), "hulk_fist_right": (28, 32),
+                      }
+                      for element_name, (v1, v2) in arm_top_faces.items():
+                          for face, u1 in (("up", 44), ("down", 48)):
+                              uv = elements[element_name]["faces"][face]["uv"]
+                              assert uv == [u1, v1, u1+4, v2], f"{path} {element_name} {face} samples the shirt band instead of its assigned skin region"
                   symmetric_pairs = [
                       ("arm_left", "arm_right"),
                       ("leg_left", "leg_right"),
