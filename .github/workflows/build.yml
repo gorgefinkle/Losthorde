@@ -74,6 +74,9 @@ jobs:
                           assert all(abs(float(k["data_points"][0]["x"])) >= 160 for k in arm_frames), f"Crawler {side} arm must rotate forward after the -90 degree prone root"
                   if animation == "heavy_walk":
                       by_name = {e["name"]: e for e in model["elements"]}
+                      assert "hulk_neck" not in by_name, "The Hulk torso already joins the head; a separate neck cube creates a duplicate protruding facial block"
+                      face_uv = [8, 8, 16, 16]
+                      assert all(face.get("uv") != face_uv for element in model["elements"] if element["name"] != "head" for face in element["faces"].values()), "Only the Hulk head may use the zombie face UV region"
                       assert by_name["torso"]["to"][0] - by_name["torso"]["from"][0] >= 15, "Hulk torso must be broad rather than vertically stretched"
                       assert by_name["hulk_shoulder_left"]["from"][0] <= -12 and by_name["hulk_shoulder_right"]["to"][0] >= 12, "Hulk silhouette must have massive shoulders"
                       assert by_name["hulk_fist_left"]["to"][1] - by_name["hulk_fist_left"]["from"][1] >= 6, "Hulk fists must be visibly oversized"
