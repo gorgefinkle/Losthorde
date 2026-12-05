@@ -152,20 +152,44 @@ jobs:
                       assert abs(abdomen["to"][1] - torso["from"][1]) < 1e-5, "Hulk lower torso must meet the chest at its lower edge"
                       assert abdomen["from"][0] > torso["from"][0] and abdomen["to"][0] < torso["to"][0], "Hulk lower torso must taper beneath the broader chest"
                       assert abdomen["from"][2] <= legs["from"][2] - 0.5, "Hulk lower torso must sit ahead of the thighs, not disappear behind them"
-                      # Check the minimum torso world-Y through both heavy-walk torso keyframes.
+                      # Compare transformed abdomen corners against transformed thigh tops at every gait keyframe.
                       import math
+                      def rotate_point(point, pivot, angles):
+                          x, y, z = [point[i] - pivot[i] for i in range(3)]
+                          ax, ay, az = [math.radians(float(v)) for v in angles]
+                          cx, sx, cy, sy, cz, sz = math.cos(ax), math.sin(ax), math.cos(ay), math.sin(ay), math.cos(az), math.sin(az)
+                          # Blockbench XYZ rotations: X then Y then Z.
+                          y, z = cx*y - sx*z, sx*y + cx*z
+                          x, z = cy*x + sy*z, -sy*x + cy*z
+                          x, y = cz*x - sz*y, sz*x + cz*y
+                          return [x+pivot[0], y+pivot[1], z+pivot[2]]
                       torso_group = group_by_name["torso"]
                       torso_anim = gait["animators"][torso_group["uuid"]]["keyframes"]
-                      pivot_y, pivot_z = torso_group["origin"][1], torso_group["origin"][2]
-                      leg_top = max(elements["leg_left"]["to"][1], elements["leg_right"]["to"][1])
-                      transformed_bottoms = []
+                      abdomen_min_world = float("inf")
                       for key in torso_anim:
-                          angle = math.radians(float(key["data_points"][0]["x"]) + torso_group["rotation"][0])
-                          c, sn = math.cos(angle), math.sin(angle)
-                          for y in (abdomen["from"][1], abdomen["to"][1]):
-                              for z in (abdomen["from"][2], abdomen["to"][2]):
-                                  transformed_bottoms.append(pivot_y + c*(y-pivot_y) - sn*(z-pivot_z))
-                      assert min(transformed_bottoms) >= leg_top + 0.2, "Hulk upper torso/abdomen clips through the legs during heavy_walk"
+                          angles = [float(v) for v in torso_group["rotation"]]
+                          angles[0] += float(key["data_points"][0]["x"])
+                          for x in (abdomen["from"][0], abdomen["to"][0]):
+                              for y in (abdomen["from"][1], abdomen["to"][1]):
+                                  for z in (abdomen["from"][2], abdomen["to"][2]):
+                                      p = rotate_point([x,y,z], abdomen["origin"], abdomen.get("rotation",[0,0,0]))
+                                      p = rotate_point(p, torso_group["origin"], angles)
+                                      abdomen_min_world = min(abdomen_min_world, p[1])
+                      animated_leg_top = float("-inf")
+                      for side in ("left", "right"):
+                          leg = elements["leg_" + side]
+                          leg_group = group_by_name["leg_" + side]
+                          leg_anim = gait["animators"][leg_group["uuid"]]["keyframes"]
+                          for key in leg_anim:
+                              angles = [float(v) for v in leg_group["rotation"]]
+                              angles[0] += float(key["data_points"][0]["x"])
+                              for x in (leg["from"][0], leg["to"][0]):
+                                  for y in (leg["from"][1], leg["to"][1]):
+                                      for z in (leg["from"][2], leg["to"][2]):
+                                          p = rotate_point([x,y,z], leg["origin"], leg.get("rotation",[0,0,0]))
+                                          p = rotate_point(p, leg_group["origin"], angles)
+                                          animated_leg_top = max(animated_leg_top, p[1])
+                      assert abdomen_min_world >= animated_leg_top + 0.2, "Hulk upper torso/abdomen clips through the animated leg envelope during heavy_walk"
                       arm_top_faces = {
                           "arm_left": (24, 28), "arm_right": (24, 28),
                           "hulk_forearm_left": (26, 30), "hulk_forearm_right": (26, 30),
