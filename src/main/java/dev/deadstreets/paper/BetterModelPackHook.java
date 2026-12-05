@@ -423,7 +423,8 @@ final class BetterModelPackHook {
 
     String auditGeneratedPack(Path zipPath) throws IOException {
         if (!injected) throw new IOException("BetterModel's reload hook did not inject any assets.");
-        Set<String> expectedUv = expectedUvSignatures();
+        Map<String, String> expectedUvByItemId = expectedUvByItemId();
+        Set<String> expectedUv = new HashSet<>(expectedUvByItemId.values());
         List<byte[]> internalPlaceholderImages = internalPlaceholderImages();
         if (internalPlaceholderImages.size() != 4)
             throw new IOException("Expected four internal-only Blockbench placeholder images (two per model); found "
@@ -496,7 +497,11 @@ final class BetterModelPackHook {
 
             Set<String> referencedModels = new HashSet<>();
             Set<String> referencedItems = new HashSet<>();
+            Set<String> referencedPartIds = new HashSet<>();
             Map<String, Integer> matchedUvCounts = new java.util.HashMap<>();
+            int stableItemIdentityMatches = 0;
+            int geometryUvFallbackMatches = 0;
+            int uvIdentityDifferences = 0;
             var entries = zip.entries();
             while (entries.hasMoreElements()) {
                 ZipEntry entry = entries.nextElement();
@@ -516,29 +521,46 @@ final class BetterModelPackHook {
                 try (var in = zip.getInputStream(modelEntry)) {
                     model = JsonParser.parseString(new String(in.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonObject();
                 }
-                String uvSignature = matchingUvSignature(model, expectedUv);
-                if (uvSignature == null) continue;
+                String actualUv = matchingUvSignature(model, expectedUv);
+                String itemId = BetterModelPartIdentity.itemIdFromPath(itemPath);
+                if (itemId != null) {
+                    stableItemIdentityMatches++;
+                    if (!expectedUvByItemId.get(itemId).equals(actualUv)) uvIdentityDifferences++;
+                } else {
+                    itemId = itemIdForUvFallback(actualUv, expectedUvByItemId, referencedPartIds);
+                    if (itemId == null) continue;
+                    geometryUvFallbackMatches++;
+                }
+                if (!referencedPartIds.add(itemId))
+                    throw new IOException("Final BetterModel pack contains a duplicate Dead Streets item identity: "
+                            + itemId + " (" + itemPath + ")");
                 if (!model.has("textures") || !model.get("textures").isJsonObject())
-                    throw new IOException("UV-matched final model has no texture map: " + modelPath);
+                    throw new IOException("Final identified model has no texture map: " + modelPath);
                 for (Map.Entry<String, JsonElement> texture : model.getAsJsonObject("textures").entrySet()) {
                     if (!texture.getValue().isJsonPrimitive() || !ZOMBIE_TEXTURE_SPRITE.equals(texture.getValue().getAsString()))
-                        throw new IOException("Final UV-matched model still points at a private/missing texture: "
+                        throw new IOException("Final identified model still points at a private/missing texture: "
                                 + modelPath + " -> " + texture.getValue());
                 }
                 referencedItems.add(itemPath);
                 referencedModels.add(modelPath);
-                matchedUvCounts.merge(uvSignature, 1, Integer::sum);
+                matchedUvCounts.merge(expectedUvByItemId.get(itemId), 1, Integer::sum);
             }
-            if (referencedItems.size() != 18 || referencedModels.size() != 18)
-                throw new IOException("Final BetterModel pack has UV-matched item/model references "
-                        + referencedItems.size() + "/" + referencedModels.size() + ", expected 18/18.");
+            if (referencedItems.size() != 18 || referencedModels.size() != 18
+                    || !referencedPartIds.equals(BetterModelPartIdentity.expectedItemIds()))
+                throw new IOException("Final BetterModel pack has identified item/model references "
+                        + referencedItems.size() + "/" + referencedModels.size() + ", matched-identities="
+                        + referencedPartIds.size() + "/18, expected 18/18.");
             for (String signature : expectedUv) {
                 int count = matchedUvCounts.getOrDefault(signature, 0);
                 if (count != 2) throw new IOException("Final pack has " + count + " models for UV signature "
                         + signature + "; expected one Crawler and one Hulk.");
             }
             return "items=" + referencedItems.size() + ", models=" + referencedModels.size()
-                    + ", vanilla-base-skin=" + ZOMBIE_TEXTURE_PACK_PATH + ", deadstreets:item/zombie registered in the items atlas, obfuscated filenames supported, internal-placeholder-images-audited="
+                    + ", stable-item-identities=" + stableItemIdentityMatches
+                    + ", geometry-UV-fallbacks=" + geometryUvFallbackMatches
+                    + ", UV-identity-differences=" + uvIdentityDifferences
+                    + ", vanilla-base-skin=" + ZOMBIE_TEXTURE_PACK_PATH
+                    + ", deadstreets:item/zombie registered in the items atlas, obfuscated model filenames supported, internal-placeholder-images-audited="
                     + internalPlaceholderImages.size() + ", matching-placeholder-pngs=0, bundled-skin-matches-official-26.2-texture";
         }
     }
