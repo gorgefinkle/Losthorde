@@ -131,7 +131,7 @@ final class BetterModelPackHook {
                             throw new IOException("Unknown Dead Streets item identity in BetterModel output: " + itemPath);
                         if (!matchedPartIds.add(itemId))
                             throw new IOException("Duplicate BetterModel item identity for Dead Streets part " + itemId + " at " + itemPath);
-                        if (!expectedSignature.equals(actualUv))
+                        if (!hasUvSignature(model, expectedSignature))
                             uvIdentityDifferences.add(itemId + " expected=" + expectedSignature
                                     + " actual=" + (actualUv == null ? "no exact north-face UV match" : actualUv)
                                     + " north-faces=" + northUvSummary(model));
@@ -329,6 +329,19 @@ final class BetterModelPackHook {
         }
         return values.toString();
     }
+    private static boolean hasUvSignature(JsonObject model, String expected) {
+        if (!model.has("elements") || !model.get("elements").isJsonArray()) return false;
+        for (JsonElement element : model.getAsJsonArray("elements")) {
+            if (!element.isJsonObject() || !element.getAsJsonObject().has("faces")) continue;
+            JsonObject faces = element.getAsJsonObject().getAsJsonObject("faces");
+            JsonElement north = faces.get("north");
+            if (north == null || !north.isJsonObject() || !north.getAsJsonObject().has("uv")) continue;
+            if (expected.equals(uvSignature(north.getAsJsonObject().getAsJsonArray("uv"), 1.0, 1.0)))
+                return true;
+        }
+        return false;
+    }
+
     private static String matchingUvSignature(JsonObject model, Set<String> expected) {
         if (!model.has("elements") || !model.get("elements").isJsonArray()) return null;
         for (JsonElement element : model.getAsJsonArray("elements")) {
@@ -531,7 +544,7 @@ final class BetterModelPackHook {
                     if (!referencedPartIds.add(itemId))
                         throw new IOException("Final BetterModel pack contains a duplicate Dead Streets item identity: "
                                 + itemId + " (" + itemPath + ")");
-                    if (!expectedSignature.equals(actualUv)) uvIdentityDifferences++;
+                    if (!hasUvSignature(model, expectedSignature)) uvIdentityDifferences++;
                 } else {
                     if (actualUv == null) continue;
                     expectedSignature = actualUv;
