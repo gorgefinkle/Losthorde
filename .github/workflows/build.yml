@@ -114,8 +114,8 @@ jobs:
                   expected_uvs = {
                       "head": [8, 8, 16, 16],
                       "torso": [20, 20, 28, 30] if animation == "heavy_walk" else [20, 20, 28, 32],
-                      "arm_right": [44, 24, 48, 32] if animation == "heavy_walk" else [44, 20, 48, 32],
-                      "arm_left": [44, 24, 48, 32] if animation == "heavy_walk" else [44, 20, 48, 32],
+                      "arm_right": [44, 24, 48, 28] if animation == "heavy_walk" else [44, 20, 48, 32],
+                      "arm_left": [44, 24, 48, 28] if animation == "heavy_walk" else [44, 20, 48, 32],
                       "leg_right": [4, 20, 8, 32],
                       "leg_left": [4, 20, 8, 32],
                       "shirt_trim": [20, 36, 28, 39],
@@ -126,20 +126,24 @@ jobs:
                       expected_uvs.update({
                           "hulk_shoulder_right": [44, 20, 48, 32],
                           "hulk_shoulder_left": [44, 20, 48, 32],
-                          "hulk_forearm_right": [44, 24, 48, 32],
-                          "hulk_forearm_left": [44, 24, 48, 32],
-                          "hulk_fist_right": [44, 24, 48, 32],
-                          "hulk_fist_left": [44, 24, 48, 32],
+                          "hulk_forearm_right": [44, 26, 48, 30],
+                          "hulk_forearm_left": [44, 26, 48, 30],
+                          "hulk_fist_right": [44, 28, 48, 32],
+                          "hulk_fist_left": [44, 28, 48, 32],
                           "hulk_abdomen": [20, 24, 28, 30],
                       })
                   for element_name, uv in expected_uvs.items():
                       assert elements[element_name]["faces"]["north"]["uv"] == uv, f"{path} {element_name} is not mapped to the vanilla zombie atlas"
                   if animation == "heavy_walk":
-                      arm_skin_parts = ("arm_left", "arm_right", "hulk_forearm_left", "hulk_forearm_right", "hulk_fist_left", "hulk_fist_right")
-                      for element_name in arm_skin_parts:
+                      arm_skin_spans = {
+                          "arm_left": (24, 28), "arm_right": (24, 28),
+                          "hulk_forearm_left": (26, 30), "hulk_forearm_right": (26, 30),
+                          "hulk_fist_left": (28, 32), "hulk_fist_right": (28, 32),
+                      }
+                      for element_name, (v1, v2) in arm_skin_spans.items():
                           for face in ("north", "south", "east", "west"):
                               uv = elements[element_name]["faces"][face]["uv"]
-                              assert [uv[1], uv[3]] == [24, 32], f"{path} {element_name} {face} repeats the sleeve band instead of skin-only UVs"
+                              assert [uv[1], uv[3]] == [v1, v2], f"{path} {element_name} {face} must use its own skin-only arm texture segment"
                       for element_name in ("hulk_shoulder_left", "hulk_shoulder_right"):
                           for face in ("north", "south", "east", "west"):
                               uv = elements[element_name]["faces"][face]["uv"]
