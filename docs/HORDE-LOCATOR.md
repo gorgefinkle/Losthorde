@@ -1,4 +1,4 @@
-# Horde locator and materialization (R38)
+# Horde locator and materialization (R39)
 
 Dead Streets sends native Minecraft position-waypoint packets to the vanilla Player Locator Bar above the XP bar. Each dot represents one shared horde, never an individual nearby zombie.
 
