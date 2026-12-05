@@ -33,9 +33,9 @@ import java.util.zip.ZipFile;
  * BetterModel's generated pack. Crawler/Hulk geometry and animations remain custom;
  * only their 64x64 UV texture source is the fixed vanilla adult zombie skin.
  *
- * BetterModel may obfuscate generated item/model filenames. We therefore identify
- * our 18 model parts by their deliberately unique zombie-skin UV signatures rather
- * than by filename prefixes.
+ * BetterModel retains stable imported item IDs while model JSON paths may be
+ * obfuscated. We identify known parts by those item IDs and retain UV-signature
+ * matching as a fallback when the item filenames themselves are obfuscated.
  */
 final class BetterModelPackHook {
     private static final String LEGACY_CLIENT_ZOMBIE_TEXTURE_RESOURCE = "minecraft:entity/zombie/zombie";
@@ -123,22 +123,23 @@ final class BetterModelPackHook {
                     JsonObject model = JsonParser.parseString(new String(modelBytes, StandardCharsets.UTF_8)).getAsJsonObject();
                     String actualUv = matchingUvSignature(model, expectedUv);
                     String itemId = BetterModelPartIdentity.itemIdFromPath(itemPath);
+                    String expectedSignature;
                     if (itemId != null) {
                         stableItemIdentityMatches++;
-                        String expectedSignature = expectedUvByItemId.get(itemId);
+                        expectedSignature = expectedUvByItemId.get(itemId);
                         if (expectedSignature == null)
                             throw new IOException("Unknown Dead Streets item identity in BetterModel output: " + itemPath);
+                        if (!matchedPartIds.add(itemId))
+                            throw new IOException("Duplicate BetterModel item identity for Dead Streets part " + itemId + " at " + itemPath);
                         if (!expectedSignature.equals(actualUv))
                             uvIdentityDifferences.add(itemId + " expected=" + expectedSignature
                                     + " actual=" + (actualUv == null ? "no exact north-face UV match" : actualUv)
                                     + " north-faces=" + northUvSummary(model));
                     } else {
-                        itemId = itemIdForUvFallback(actualUv, expectedUvByItemId, matchedPartIds);
-                        if (itemId == null) continue;
+                        if (actualUv == null) continue;
+                        expectedSignature = actualUv;
                         geometryUvFallbackMatches++;
                     }
-                    if (!matchedPartIds.add(itemId))
-                        throw new IOException("Duplicate BetterModel item identity for Dead Streets part " + itemId + " at " + itemPath);
                     if (!model.has("elements") || !model.get("elements").isJsonArray()
                             || model.getAsJsonArray("elements").isEmpty())
                         throw new IOException("Identified Dead Streets model has no geometry elements: " + modelPath);
@@ -160,19 +161,19 @@ final class BetterModelPackHook {
                         throw new IOException("No zombie texture alias found in identified model " + modelPath);
                     modelPaths.add(modelPath);
                     itemPaths.add(itemPath);
-                    matchedUvCounts.merge(expectedUvByItemId.get(itemId), 1, Integer::sum);
+                    matchedUvCounts.merge(expectedSignature, 1, Integer::sum);
                     addAsset(assets, modelPath, (model.toString() + "\n").getBytes(StandardCharsets.UTF_8));
                 }
 
                 if (itemPaths.size() != 18 || modelPaths.size() != 18
-                        || !matchedPartIds.equals(BetterModelPartIdentity.expectedItemIds())) {
+                        || matchedPartIds.size() + geometryUvFallbackMatches != 18) {
                     Set<String> missing = new HashSet<>(BetterModelPartIdentity.expectedItemIds());
                     missing.removeAll(matchedPartIds);
                     throw new IOException("Expected all 18 Dead Streets item/model parts; found items="
                             + itemPaths.size() + ", models=" + modelPaths.size()
-                            + ", missing-identities=" + missing
-                            + ", stable-item-identities=" + stableItemIdentityMatches
-                            + ", geometry-UV-fallbacks=" + geometryUvFallbackMatches);
+                            + ", stable-identities=" + matchedPartIds.size()
+                            + ", geometry-UV-fallbacks=" + geometryUvFallbackMatches
+                            + ", stable-identities-not-seen=" + missing);
                 }
                 for (String signature : expectedUv) {
                     int count = matchedUvCounts.getOrDefault(signature, 0);
@@ -305,7 +306,6 @@ final class BetterModelPackHook {
                         throw new IOException("Duplicate Blockbench body-part identity " + itemId);
                 }
             }
-            }
         }
         if (!expected.keySet().equals(BetterModelPartIdentity.expectedItemIds()))
             throw new IOException("Expected all 18 named Dead Streets body parts; found " + expected.size()
@@ -314,16 +314,6 @@ final class BetterModelPackHook {
             throw new IOException("Expected 9 unique Dead Streets zombie UV signatures; found "
                     + new HashSet<>(expected.values()).size());
         return expected;
-    }
-
-    private static String itemIdForUvFallback(String signature, Map<String, String> expectedByItemId,
-                                               Set<String> alreadyMatched) {
-        if (signature == null) return null;
-        return expectedByItemId.entrySet().stream()
-                .filter(entry -> entry.getValue().equals(signature) && !alreadyMatched.contains(entry.getKey()))
-                .map(Map.Entry::getKey)
-                .sorted()
-                .findFirst().orElse(null);
     }
 
     private static String northUvSummary(JsonObject model) {
@@ -532,17 +522,21 @@ final class BetterModelPackHook {
                 }
                 String actualUv = matchingUvSignature(model, expectedUv);
                 String itemId = BetterModelPartIdentity.itemIdFromPath(itemPath);
+                String expectedSignature;
                 if (itemId != null) {
                     stableItemIdentityMatches++;
-                    if (!expectedUvByItemId.get(itemId).equals(actualUv)) uvIdentityDifferences++;
+                    expectedSignature = expectedUvByItemId.get(itemId);
+                    if (expectedSignature == null)
+                        throw new IOException("Final pack contains an unknown Dead Streets item identity: " + itemPath);
+                    if (!referencedPartIds.add(itemId))
+                        throw new IOException("Final BetterModel pack contains a duplicate Dead Streets item identity: "
+                                + itemId + " (" + itemPath + ")");
+                    if (!expectedSignature.equals(actualUv)) uvIdentityDifferences++;
                 } else {
-                    itemId = itemIdForUvFallback(actualUv, expectedUvByItemId, referencedPartIds);
-                    if (itemId == null) continue;
+                    if (actualUv == null) continue;
+                    expectedSignature = actualUv;
                     geometryUvFallbackMatches++;
                 }
-                if (!referencedPartIds.add(itemId))
-                    throw new IOException("Final BetterModel pack contains a duplicate Dead Streets item identity: "
-                            + itemId + " (" + itemPath + ")");
                 if (!model.has("textures") || !model.get("textures").isJsonObject())
                     throw new IOException("Final identified model has no texture map: " + modelPath);
                 for (Map.Entry<String, JsonElement> texture : model.getAsJsonObject("textures").entrySet()) {
@@ -552,13 +546,15 @@ final class BetterModelPackHook {
                 }
                 referencedItems.add(itemPath);
                 referencedModels.add(modelPath);
-                matchedUvCounts.merge(expectedUvByItemId.get(itemId), 1, Integer::sum);
+                matchedUvCounts.merge(expectedSignature, 1, Integer::sum);
             }
             if (referencedItems.size() != 18 || referencedModels.size() != 18
-                    || !referencedPartIds.equals(BetterModelPartIdentity.expectedItemIds()))
+                    || referencedPartIds.size() + geometryUvFallbackMatches != 18)
                 throw new IOException("Final BetterModel pack has identified item/model references "
-                        + referencedItems.size() + "/" + referencedModels.size() + ", matched-identities="
-                        + referencedPartIds.size() + "/18, expected 18/18.");
+                        + referencedItems.size() + "/" + referencedModels.size()
+                        + ", stable-identities=" + referencedPartIds.size()
+                        + ", geometry-UV-fallbacks=" + geometryUvFallbackMatches
+                        + ", expected 18/18.");
             for (String signature : expectedUv) {
                 int count = matchedUvCounts.getOrDefault(signature, 0);
                 if (count != 2) throw new IOException("Final pack has " + count + " models for UV signature "
