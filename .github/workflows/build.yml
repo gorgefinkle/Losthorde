@@ -124,8 +124,8 @@ jobs:
                   }
                   if animation == "heavy_walk":
                       expected_uvs.update({
-                          "hulk_shoulder_right": [44, 20, 48, 32],
-                          "hulk_shoulder_left": [44, 20, 48, 32],
+                          "hulk_shoulder_right": [44, 24, 48, 32],
+                          "hulk_shoulder_left": [44, 24, 48, 32],
                           "hulk_forearm_right": [44, 26, 48, 30],
                           "hulk_forearm_left": [44, 26, 48, 30],
                           "hulk_fist_right": [44, 28, 48, 32],
