@@ -215,7 +215,8 @@ jobs:
           identity = open("src/main/java/dev/deadstreets/core/BetterModelPartIdentity.java", encoding="utf-8").read()
           assert "BetterModelPartIdentity.itemIdFromPath(itemPath)" in pack_hook, "Stable BetterModel item IDs must be the primary model-part identity"
           assert "matchingUvSignature(model, expectedUv)" in pack_hook, "Fully-obfuscated item names must retain the UV-signature fallback"
-          assert "expectedUvByItemId()" in pack_hook and "hasUvSignature(model, expectedSignature)" in pack_hook, "The audit must validate each named part against its Blockbench UV signature"
+          assert "expectedUvByItemId()" in pack_hook and "hasUvSignature(model, expectedSignature)" in pack_hook, "Named part identities must retain their expected Blockbench UV validation"
+          assert "Expected 9 unique Dead Streets zombie UV signatures" not in pack_hook and "matchedUvCounts" not in pack_hook, "Identical mirrored limb textures must not be rejected for sharing UV layouts"
           assert '"deadstreets_crawler"' in identity and '"deadstreets_hulk"' in identity and '"shoe_left"' in identity, "Stable item identity policy must cover Crawler and Hulk shoe parts"
           assert "dev/deadstreets/core/BetterModelPartIdentity.class" in names, "Stable BetterModel part identity helper missing from the plugin JAR"
           assert 'path.contains("deadstreets_")' not in pack_hook and 'itemPath.contains("deadstreets_")' not in pack_hook, "Do not use fuzzy path substring matching for model identity"
@@ -329,7 +330,7 @@ jobs:
           READY=0
           for attempt in $(seq 1 300); do
             if grep -Fq 'BetterModel integrated pack smoke test passed' logs/latest.log 2>/dev/null; then READY=1; break; fi
-            if grep -Eq 'Error occurred while enabling DeadStreets|NoClassDefFoundError|NoSuchMethodError|BetterModel did not import both|BetterModel pack injection failed|BetterModel integrated pack audit failed|Expected 18 Dead Streets item/model parts|Expected 9 unique Dead Streets zombie UV signatures' logs/latest.log 2>/dev/null; then break; fi
+            if grep -Eq 'Error occurred while enabling DeadStreets|NoClassDefFoundError|NoSuchMethodError|BetterModel did not import both|BetterModel pack injection failed|BetterModel integrated pack audit failed|Expected 18 Dead Streets item/model parts|Expected all 18 named Dead Streets body parts' logs/latest.log 2>/dev/null; then break; fi
             if ! kill -0 "$SERVER_PID" 2>/dev/null; then break; fi
             sleep 1
           done
