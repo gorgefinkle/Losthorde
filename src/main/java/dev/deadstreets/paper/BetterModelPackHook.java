@@ -87,7 +87,8 @@ final class BetterModelPackHook {
                 return;
             }
 
-            Set<String> expectedUv = expectedUvSignatures();
+            Map<String, String> expectedUvByItemId = expectedUvByItemId();
+            Set<String> expectedUv = new HashSet<>(expectedUvByItemId.values());
             byte[] vanillaZombieTexture = readVanillaZombieBaseTexture();
             try (ZipFile zip = new ZipFile(generated.toFile())) {
                 Map<String, byte[]> files = new java.util.HashMap<>();
@@ -103,7 +104,11 @@ final class BetterModelPackHook {
 
                 Set<String> modelPaths = new HashSet<>();
                 Set<String> itemPaths = new HashSet<>();
+                Set<String> matchedPartIds = new HashSet<>();
                 Map<String, Integer> matchedUvCounts = new java.util.HashMap<>();
+                int stableItemIdentityMatches = 0;
+                int geometryUvFallbackMatches = 0;
+                List<String> uvIdentityDifferences = new ArrayList<>();
                 for (Map.Entry<String, byte[]> entry : files.entrySet()) {
                     String itemPath = entry.getKey();
                     if (!itemPath.startsWith("assets/") || !itemPath.contains("/items/")
@@ -115,11 +120,29 @@ final class BetterModelPackHook {
                     byte[] modelBytes = files.get(modelPath);
                     if (modelBytes == null) continue;
                     JsonObject model = JsonParser.parseString(new String(modelBytes, StandardCharsets.UTF_8)).getAsJsonObject();
-                    String uvSignature = matchingUvSignature(model, expectedUv);
-                    if (uvSignature == null) continue;
-
+                    String actualUv = matchingUvSignature(model, expectedUv);
+                    String itemId = BetterModelPartIdentity.itemIdFromPath(itemPath);
+                    if (itemId != null) {
+                        stableItemIdentityMatches++;
+                        String expectedSignature = expectedUvByItemId.get(itemId);
+                        if (expectedSignature == null)
+                            throw new IOException("Unknown Dead Streets item identity in BetterModel output: " + itemPath);
+                        if (!expectedSignature.equals(actualUv))
+                            uvIdentityDifferences.add(itemId + " expected=" + expectedSignature
+                                    + " actual=" + (actualUv == null ? "no exact north-face UV match" : actualUv)
+                                    + " north-faces=" + northUvSummary(model));
+                    } else {
+                        itemId = itemIdForUvFallback(actualUv, expectedUvByItemId, matchedPartIds);
+                        if (itemId == null) continue;
+                        geometryUvFallbackMatches++;
+                    }
+                    if (!matchedPartIds.add(itemId))
+                        throw new IOException("Duplicate BetterModel item identity for Dead Streets part " + itemId + " at " + itemPath);
+                    if (!model.has("elements") || !model.get("elements").isJsonArray()
+                            || model.getAsJsonArray("elements").isEmpty())
+                        throw new IOException("Identified Dead Streets model has no geometry elements: " + modelPath);
                     if (!model.has("textures") || !model.get("textures").isJsonObject())
-                        throw new IOException("UV-matched Dead Streets model has no texture map: " + modelPath);
+                        throw new IOException("Identified Dead Streets model has no texture map: " + modelPath);
                     JsonObject textures = model.getAsJsonObject("textures");
                     boolean rewritten = false;
                     for (Map.Entry<String, JsonElement> texture : textures.entrySet()) {
@@ -129,29 +152,35 @@ final class BetterModelPackHook {
                             textures.addProperty(texture.getKey(), ZOMBIE_TEXTURE_SPRITE);
                             rewritten = true;
                         } else if (!value.equals(ZOMBIE_TEXTURE_SPRITE)) {
-                            throw new IOException("Unexpected texture reference in UV-matched model " + modelPath + ": " + value);
+                            throw new IOException("Unexpected texture reference in identified model " + modelPath + ": " + value);
                         }
                     }
                     if (!rewritten && textures.entrySet().stream().noneMatch(e -> e.getValue().getAsString().equals(ZOMBIE_TEXTURE_SPRITE)))
-                        throw new IOException("No zombie texture alias found in " + modelPath);
-
+                        throw new IOException("No zombie texture alias found in identified model " + modelPath);
                     modelPaths.add(modelPath);
                     itemPaths.add(itemPath);
-                    matchedUvCounts.merge(uvSignature, 1, Integer::sum);
+                    matchedUvCounts.merge(expectedUvByItemId.get(itemId), 1, Integer::sum);
                     addAsset(assets, modelPath, (model.toString() + "\n").getBytes(StandardCharsets.UTF_8));
                 }
 
-                if (itemPaths.size() != 18 || modelPaths.size() != 18) {
-                    throw new IOException("Expected 18 Dead Streets item/model parts identified by zombie UV signatures; found items="
+                if (itemPaths.size() != 18 || modelPaths.size() != 18
+                        || !matchedPartIds.equals(BetterModelPartIdentity.expectedItemIds())) {
+                    Set<String> missing = new HashSet<>(BetterModelPartIdentity.expectedItemIds());
+                    missing.removeAll(matchedPartIds);
+                    throw new IOException("Expected all 18 Dead Streets item/model parts; found items="
                             + itemPaths.size() + ", models=" + modelPaths.size()
-                            + ". BetterModel obfuscation is supported; this is a geometry-match failure.");
+                            + ", missing-identities=" + missing
+                            + ", stable-item-identities=" + stableItemIdentityMatches
+                            + ", geometry-UV-fallbacks=" + geometryUvFallbackMatches);
                 }
                 for (String signature : expectedUv) {
                     int count = matchedUvCounts.getOrDefault(signature, 0);
                     if (count != 2) throw new IOException("Expected one Crawler and one Hulk model for UV signature "
                             + signature + "; found " + count);
                 }
-
+                if (!uvIdentityDifferences.isEmpty())
+                    plugin.getLogger().warning("BetterModel stable item IDs matched part(s) whose generated UV JSON differed from the embedded source: "
+                            + String.join("; ", uvIdentityDifferences) + ". The generated UV data was preserved.");
                 // Keep the fixed adult vanilla zombie skin in our own namespace so it
                 // does not override or depend on the client's minecraft: zombie texture.
                 // BetterModel renders these parts as ItemDisplays, so register it in items.json.
