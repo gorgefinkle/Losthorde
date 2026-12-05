@@ -185,7 +185,7 @@ jobs:
                       def intersects(a,b):
                           ca,ra,ha = a
                           cb,rb,hb = b
-                          axes = [ra[i] for i in range(3)] + [rb[i] for i in range(3)]
+                          axes = [[ra[k][i] for k in range(3)] for i in range(3)] + [[rb[k][i] for k in range(3)] for i in range(3)]
                           for i in range(3):
                               for j in range(3):
                                   x = [ra[1][i]*rb[2][j]-ra[2][i]*rb[1][j],
