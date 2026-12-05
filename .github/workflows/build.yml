@@ -25,7 +25,7 @@ jobs:
       - name: Extract official Minecraft 26.2 adult zombie skin for custom infected models
         run: bash ci/extract_vanilla_zombie_texture.sh
       - name: Build Paper plugin
-        run: mvn -B -ntp -DskipTests clean package
+        run: mvn -B -ntp -DskipTests package
       - name: Verify optional BetterModel integration and packaged Blockbench assets
         run: |
           python3 - <<'PY'
