@@ -113,32 +113,37 @@ jobs:
                   elements = {element["name"]: element for element in model["elements"]}
                   expected_uvs = {
                       "head": [8, 8, 16, 16],
-                      "torso": [20, 20, 28, 30],
-                      "arm_right": [44, 24, 48, 32],
-                      "arm_left": [44, 24, 48, 32],
-                      "hulk_shoulder_right": [44, 20, 48, 32],
-                      "hulk_shoulder_left": [44, 20, 48, 32],
-                      "hulk_forearm_right": [44, 24, 48, 32],
-                      "hulk_forearm_left": [44, 24, 48, 32],
-                      "hulk_fist_right": [44, 24, 48, 32],
-                      "hulk_fist_left": [44, 24, 48, 32],
-                      "hulk_abdomen": [20, 24, 28, 30],
+                      "torso": [20, 20, 28, 30] if animation == "heavy_walk" else [20, 20, 28, 32],
+                      "arm_right": [44, 24, 48, 32] if animation == "heavy_walk" else [44, 20, 48, 32],
+                      "arm_left": [44, 24, 48, 32] if animation == "heavy_walk" else [44, 20, 48, 32],
                       "leg_right": [4, 20, 8, 32],
                       "leg_left": [4, 20, 8, 32],
                       "shirt_trim": [20, 36, 28, 39],
                       "shoe_right": [4, 30, 8, 32],
                       "shoe_left": [4, 30, 8, 32],
                   }
+                  if animation == "heavy_walk":
+                      expected_uvs.update({
+                          "hulk_shoulder_right": [44, 20, 48, 32],
+                          "hulk_shoulder_left": [44, 20, 48, 32],
+                          "hulk_forearm_right": [44, 24, 48, 32],
+                          "hulk_forearm_left": [44, 24, 48, 32],
+                          "hulk_fist_right": [44, 24, 48, 32],
+                          "hulk_fist_left": [44, 24, 48, 32],
+                          "hulk_abdomen": [20, 24, 28, 30],
+                      })
                   for element_name, uv in expected_uvs.items():
                       assert elements[element_name]["faces"]["north"]["uv"] == uv, f"{path} {element_name} is not mapped to the vanilla zombie atlas"
-                  arm_skin_parts = ("arm_left", "arm_right", "hulk_forearm_left", "hulk_forearm_right", "hulk_fist_left", "hulk_fist_right")
-                  for element_name in arm_skin_parts:
-                      for face in ("north", "south", "east", "west"):
-                          assert [elements[element_name]["faces"][face]["uv"][1], elements[element_name]["faces"][face]["uv"][3]] == [24, 32], f"{path} {element_name} {face} repeats the sleeve band instead of skin-only UVs"
-                  for element_name in ("hulk_shoulder_left", "hulk_shoulder_right"):
-                      for face in ("north", "south", "east", "west"):
-                          assert [elements[element_name]["faces"][face]["uv"][1], elements[element_name]["faces"][face]["uv"][3]] == [20, 32], f"{path} {element_name} should be the only arm part retaining sleeve UVs"
                   if animation == "heavy_walk":
+                      arm_skin_parts = ("arm_left", "arm_right", "hulk_forearm_left", "hulk_forearm_right", "hulk_fist_left", "hulk_fist_right")
+                      for element_name in arm_skin_parts:
+                          for face in ("north", "south", "east", "west"):
+                              uv = elements[element_name]["faces"][face]["uv"]
+                              assert [uv[1], uv[3]] == [24, 32], f"{path} {element_name} {face} repeats the sleeve band instead of skin-only UVs"
+                      for element_name in ("hulk_shoulder_left", "hulk_shoulder_right"):
+                          for face in ("north", "south", "east", "west"):
+                              uv = elements[element_name]["faces"][face]["uv"]
+                              assert [uv[1], uv[3]] == [20, 32], f"{path} {element_name} should be the only arm part retaining sleeve UVs"
                       abdomen, torso, legs = elements["hulk_abdomen"], elements["torso"], elements["leg_left"]
                       assert abs(abdomen["to"][1] - torso["from"][1]) < 1e-5, "Hulk lower torso must meet the chest at its lower edge"
                       assert abdomen["from"][0] > torso["from"][0] and abdomen["to"][0] < torso["to"][0], "Hulk lower torso must taper beneath the broader chest"
