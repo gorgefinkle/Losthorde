@@ -145,14 +145,14 @@ jobs:
                               uv = elements[element_name]["faces"][face]["uv"]
                               assert [uv[1], uv[3]] == [v1, v2], f"{path} {element_name} {face} must use its own skin-only arm texture segment"
                       for element_name in ("hulk_shoulder_left", "hulk_shoulder_right"):
-                          for face in ("north", "south", "east", "west"):
+                          for face in ("north", "south", "east", "west", "up", "down"):
                               uv = elements[element_name]["faces"][face]["uv"]
-                              assert [uv[1], uv[3]] == [20, 32], f"{path} {element_name} should be the only arm part retaining sleeve UVs"
+                              assert [uv[1], uv[3]] == [24, 32], f"{path} {element_name} {face} must use skin-only UVs, not the blue sleeve band"
                       abdomen, torso, legs = elements["hulk_abdomen"], elements["torso"], elements["leg_left"]
                       assert abs(abdomen["to"][1] - torso["from"][1]) < 1e-5, "Hulk lower torso must meet the chest at its lower edge"
                       assert abdomen["from"][0] > torso["from"][0] and abdomen["to"][0] < torso["to"][0], "Hulk lower torso must taper beneath the broader chest"
                       assert abdomen["from"][2] <= legs["from"][2] - 0.5, "Hulk lower torso must sit ahead of the thighs, not disappear behind them"
-                      # Use oriented-box SAT, not AABBs: the abdomen and thighs rotate about different pivots.
+                      # Verify the abdomen physically meets the thighs at the pelvis without a visible bind-pose gap.
                       import math
                       def matmul(a, b):
                           return [[sum(a[i][k]*b[k][j] for k in range(3)) for j in range(3)] for i in range(3)]
@@ -169,8 +169,7 @@ jobs:
                           key = min(animator["keyframes"], key=lambda k: abs(float(k["time"])-time))
                           angles = [float(v) for v in group["rotation"]]
                           dp = key["data_points"][0]
-                          angles = [angles[i] + float(dp.get(axis,0)) for i,axis in enumerate(("x","y","z"))]
-                          return angles
+                          return [angles[i] + float(dp.get(axis,0)) for i,axis in enumerate(("x","y","z"))]
                       def oriented_box(element, group, angles):
                           er = rotation_matrix(element.get("rotation",[0,0,0]))
                           gr = rotation_matrix(angles)
@@ -182,34 +181,31 @@ jobs:
                           p = matvec(gr,local)
                           center_world = [p[i]+group["origin"][i] for i in range(3)]
                           return center_world,matmul(gr,er),[(element["to"][i]-element["from"][i])/2 for i in range(3)]
-                      def intersects(a,b):
-                          ca,ra,ha = a
-                          cb,rb,hb = b
-                          axes = [[ra[k][i] for k in range(3)] for i in range(3)] + [[rb[k][i] for k in range(3)] for i in range(3)]
-                          for i in range(3):
-                              for j in range(3):
-                                  x = [ra[1][i]*rb[2][j]-ra[2][i]*rb[1][j],
-                                       ra[2][i]*rb[0][j]-ra[0][i]*rb[2][j],
-                                       ra[0][i]*rb[1][j]-ra[1][i]*rb[0][j]]
-                                  n = math.sqrt(sum(v*v for v in x))
-                                  if n > 1e-8: axes.append([v/n for v in x])
-                          delta = [cb[i]-ca[i] for i in range(3)]
-                          for axis in axes:
-                              ra_proj = sum(ha[i]*abs(sum(axis[k]*ra[k][i] for k in range(3))) for i in range(3))
-                              rb_proj = sum(hb[i]*abs(sum(axis[k]*rb[k][i] for k in range(3))) for i in range(3))
-                              distance = abs(sum(delta[k]*axis[k] for k in range(3)))
-                              if distance > ra_proj+rb_proj+1e-5: return False
-                          return True
+                      def world_bounds(box):
+                          center, rotation, half = box
+                          pts = []
+                          for sx in (-1,1):
+                              for sy in (-1,1):
+                                  for sz in (-1,1):
+                                      local = [sx*half[0],sy*half[1],sz*half[2]]
+                                      offset = matvec(rotation,local)
+                                      pts.append([center[i]+offset[i] for i in range(3)])
+                          return [min(p[i] for p in pts) for i in range(3)],[max(p[i] for p in pts) for i in range(3)]
                       torso_group = group_by_name["torso"]
                       torso_anim = gait["animators"][torso_group["uuid"]]
                       gait_times = sorted({float(k["time"]) for k in torso_anim["keyframes"]})
+                      leg_top = max(elements["leg_left"]["to"][1],elements["leg_right"]["to"][1])
+                      assert abs(abdomen["from"][1]-leg_top) <= 0.1, "Hulk abdomen must meet the thigh tops in the bind geometry"
                       for side in ("left","right"):
                           leg_group = group_by_name["leg_"+side]
                           leg_anim = gait["animators"][leg_group["uuid"]]
                           for time in gait_times:
-                              torso_box = oriented_box(abdomen,torso_group,add_anim_rotation(torso_group,torso_anim,time))
-                              leg_box = oriented_box(elements["leg_"+side],leg_group,add_anim_rotation(leg_group,leg_anim,time))
-                              assert not intersects(torso_box,leg_box), f"Hulk abdomen intersects animated {side} thigh at t={time}"
+                              abdomen_box = oriented_box(abdomen,torso_group,add_anim_rotation(torso_group,torso_anim,time))
+                              thigh_box = oriented_box(elements["leg_"+side],leg_group,add_anim_rotation(leg_group,leg_anim,time))
+                              alo,ahi = world_bounds(abdomen_box)
+                              llo,lhi = world_bounds(thigh_box)
+                              overlap = min(ahi[1],lhi[1])-max(alo[1],llo[1])
+                              assert 0.5 <= overlap <= 3.0, f"Hulk abdomen floats above or penetrates too far into {side} thigh at t={time}: vertical overlap={overlap:.2f}"
                       arm_top_faces = {
                           "arm_left": (24, 28), "arm_right": (24, 28),
                           "hulk_forearm_left": (26, 30), "hulk_forearm_right": (26, 30),
