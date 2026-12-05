@@ -239,28 +239,68 @@ final class BetterModelPackHook {
                 | (bytes[offset + 3] & 0xff);
     }
 
-    private Set<String> expectedUvSignatures() throws IOException {
-        Set<String> signatures = new HashSet<>();
-        for (String resource : Set.of(CRAWLER_MODEL, HULK_MODEL)) {
+    /**
+     * BetterModel retains imported item IDs even when it obfuscates generated model JSON paths.
+     * This table lets the pack hook identify a part by its stable item key before falling back
+     * to exact UV matching for fully-obfuscated item keys.
+     */
+    private Map<String, String> expectedUvByItemId() throws IOException {
+        Map<String, String> expected = new java.util.LinkedHashMap<>();
+        for (String resource : List.of(CRAWLER_MODEL, HULK_MODEL)) {
             try (InputStream input = plugin.getResource(resource)) {
                 if (input == null) throw new IOException("Missing embedded Blockbench model " + resource);
                 JsonObject model = JsonParser.parseReader(new InputStreamReader(input, StandardCharsets.UTF_8)).getAsJsonObject();
+                String modelName = model.get("name").getAsString();
                 JsonObject resolution = model.getAsJsonObject("resolution");
                 double divisorX = resolution.get("width").getAsDouble() / 16.0;
                 double divisorY = resolution.get("height").getAsDouble() / 16.0;
                 for (JsonElement element : model.getAsJsonArray("elements")) {
-                    JsonObject faces = element.getAsJsonObject().getAsJsonObject("faces");
+                    JsonObject part = element.getAsJsonObject();
+                    String itemId = modelName + "_" + part.get("name").getAsString();
+                    if (!BetterModelPartIdentity.expectedItemIds().contains(itemId))
+                        throw new IOException("Unexpected Blockbench body part identity: " + itemId);
+                    JsonObject faces = part.getAsJsonObject("faces");
                     JsonElement north = faces.get("north");
-                    if (north != null && north.isJsonObject() && north.getAsJsonObject().has("uv")) {
-                        signatures.add(uvSignature(north.getAsJsonObject().getAsJsonArray("uv"), divisorX, divisorY));
-                    }
+                    if (north == null || !north.isJsonObject() || !north.getAsJsonObject().has("uv"))
+                        throw new IOException("Missing north-face UV for Blockbench body part " + itemId);
+                    String signature = uvSignature(north.getAsJsonObject().getAsJsonArray("uv"), divisorX, divisorY);
+                    if (expected.putIfAbsent(itemId, signature) != null)
+                        throw new IOException("Duplicate Blockbench body-part identity " + itemId);
                 }
             }
         }
-        if (signatures.size() != 9) throw new IOException("Expected 9 unique Dead Streets zombie UV signatures; found " + signatures.size());
-        return signatures;
+        if (!expected.keySet().equals(BetterModelPartIdentity.expectedItemIds()))
+            throw new IOException("Expected all 18 named Dead Streets body parts; found " + expected.size()
+                    + " identities: " + expected.keySet());
+        if (new HashSet<>(expected.values()).size() != 9)
+            throw new IOException("Expected 9 unique Dead Streets zombie UV signatures; found "
+                    + new HashSet<>(expected.values()).size());
+        return expected;
     }
 
+    private static String itemIdForUvFallback(String signature, Map<String, String> expectedByItemId,
+                                               Set<String> alreadyMatched) {
+        if (signature == null) return null;
+        return expectedByItemId.entrySet().stream()
+                .filter(entry -> entry.getValue().equals(signature) && !alreadyMatched.contains(entry.getKey()))
+                .map(Map.Entry::getKey)
+                .sorted()
+                .findFirst().orElse(null);
+    }
+
+    private static String northUvSummary(JsonObject model) {
+        List<String> values = new ArrayList<>();
+        if (model.has("elements") && model.get("elements").isJsonArray()) {
+            for (JsonElement element : model.getAsJsonArray("elements")) {
+                if (!element.isJsonObject() || !element.getAsJsonObject().has("faces")) continue;
+                JsonObject faces = element.getAsJsonObject().getAsJsonObject("faces");
+                JsonElement north = faces.get("north");
+                if (north != null && north.isJsonObject() && north.getAsJsonObject().has("uv"))
+                    values.add(uvSignature(north.getAsJsonObject().getAsJsonArray("uv"), 1.0, 1.0));
+            }
+        }
+        return values.toString();
+    }
     private static String matchingUvSignature(JsonObject model, Set<String> expected) {
         if (!model.has("elements") || !model.get("elements").isJsonArray()) return null;
         for (JsonElement element : model.getAsJsonArray("elements")) {
