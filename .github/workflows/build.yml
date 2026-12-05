@@ -87,11 +87,11 @@ jobs:
                                   points.append(px + c*(x-px) - s*(y-py))
                           return max(points) if want_max else min(points)
                       for side in ("left", "right"):
-                          names = ("arm_" + side, "hulk_shoulder_" + side, "hulk_forearm_" + side)
+                          arm_part_names = ("arm_" + side, "hulk_shoulder_" + side, "hulk_forearm_" + side)
                           if side == "left":
-                              assert all(rotated_x_extreme(by_name[n], torso["from"][1], torso["to"][1], True) <= torso["from"][0] - 0.05 for n in names), "Hulk left arm/shoulder intersects torso in the bind pose"
+                              assert all(rotated_x_extreme(by_name[n], torso["from"][1], torso["to"][1], True) <= torso["from"][0] - 0.05 for n in arm_part_names), "Hulk left arm/shoulder intersects torso in the bind pose"
                           else:
-                              assert all(rotated_x_extreme(by_name[n], torso["from"][1], torso["to"][1], False) >= torso["to"][0] + 0.05 for n in names), "Hulk right arm/shoulder intersects torso in the bind pose"
+                              assert all(rotated_x_extreme(by_name[n], torso["from"][1], torso["to"][1], False) >= torso["to"][0] + 0.05 for n in arm_part_names), "Hulk right arm/shoulder intersects torso in the bind pose"
                       assert group_by_name["arm_left"]["origin"][0] == -group_by_name["arm_right"]["origin"][0], "Hulk arm pivots must stay mirrored"
                       assert "hulk_neck" not in by_name, "The Hulk torso already joins the head; a separate neck cube creates a duplicate protruding facial block"
                       face_uv = [8, 8, 16, 16]
