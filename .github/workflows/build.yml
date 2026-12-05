@@ -74,6 +74,25 @@ jobs:
                           assert all(abs(float(k["data_points"][0]["x"])) >= 160 for k in arm_frames), f"Crawler {side} arm must rotate forward after the -90 degree prone root"
                   if animation == "heavy_walk":
                       by_name = {e["name"]: e for e in model["elements"]}
+                      torso = by_name["torso"]
+                      # Arm swings are X-axis rotations, so their X clearance from the torso is invariant through heavy_walk.
+                      def rotated_x_extreme(element, y_low, y_high, want_max):
+                          import math
+                          angle = math.radians(float(element.get("rotation", [0,0,0])[2]))
+                          px, py = element.get("origin", [0,0,0])[:2]
+                          c, s = math.cos(angle), math.sin(angle)
+                          points = []
+                          for x in (element["from"][0], element["to"][0]):
+                              for y in (max(element["from"][1], y_low), min(element["to"][1], y_high)):
+                                  points.append(px + c*(x-px) - s*(y-py))
+                          return max(points) if want_max else min(points)
+                      for side in ("left", "right"):
+                          names = ("arm_" + side, "hulk_shoulder_" + side, "hulk_forearm_" + side)
+                          if side == "left":
+                              assert all(rotated_x_extreme(by_name[n], torso["from"][1], torso["to"][1], True) <= torso["from"][0] - 0.05 for n in names), "Hulk left arm/shoulder intersects torso in the bind pose"
+                          else:
+                              assert all(rotated_x_extreme(by_name[n], torso["from"][1], torso["to"][1], False) >= torso["to"][0] + 0.05 for n in names), "Hulk right arm/shoulder intersects torso in the bind pose"
+                      assert group_by_name["arm_left"]["origin"][0] == -group_by_name["arm_right"]["origin"][0], "Hulk arm pivots must stay mirrored"
                       assert "hulk_neck" not in by_name, "The Hulk torso already joins the head; a separate neck cube creates a duplicate protruding facial block"
                       face_uv = [8, 8, 16, 16]
                       assert all(face.get("uv") != face_uv for element in model["elements"] if element["name"] != "head" for face in element["faces"].values()), "Only the Hulk head may use the zombie face UV region"
