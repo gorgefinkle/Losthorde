@@ -110,8 +110,8 @@ final class HulkManager {
         var config = plugin.getConfig();
         List<ItemStack> drops = new ArrayList<>();
 
-        int fleshMin = boundedInt(config.getInt("special-infected.hulk.drops.rotten-flesh.min", 5), 0, 64);
-        int fleshMax = boundedInt(config.getInt("special-infected.hulk.drops.rotten-flesh.max", 8), fleshMin, 64);
+        int fleshMin = boundedInt(config.getInt("special-infected.hulk.drops.rotten-flesh.min", 8), 0, 64);
+        int fleshMax = boundedInt(config.getInt("special-infected.hulk.drops.rotten-flesh.max", 19), fleshMin, 64);
         int flesh = roll(fleshMin, fleshMax);
         if (flesh > 0) drops.add(new ItemStack(Material.ROTTEN_FLESH, flesh));
 
@@ -121,8 +121,7 @@ final class HulkManager {
         if (bones > 0) drops.add(new ItemStack(Material.BONE, bones));
 
         // Independent salvage odds: a Hulk can drop multiple practical materials.
-        List<Map<?, ?>> entries = config.getMapList("special-infected.hulk.drops.salvage");
-        for (Map<?, ?> entry : entries) {
+        for (Map<?, ?> entry : salvageEntries()) {
             Object rawChance = entry.get("chance");
             double chance = rawChance instanceof Number n ? Math.max(0.0, Math.min(1.0, n.doubleValue())) : 0.0;
             if (ThreadLocalRandom.current().nextDouble() >= chance) continue;
@@ -136,6 +135,23 @@ final class HulkManager {
             drops.add(new ItemStack(material, roll(min, max)));
         }
         return drops;
+    }
+
+    /** New loot defaults are also applied on upgraded servers whose old config lacks this section. */
+    List<Map<?, ?>> salvageEntries() {
+        List<Map<?, ?>> configured = plugin.getConfig().getMapList("special-infected.hulk.drops.salvage");
+        if (!configured.isEmpty()) return configured;
+        return List.of(
+                Map.of("item", "COAL", "chance", 0.35, "min", 2, "max", 5),
+                Map.of("item", "COPPER_INGOT", "chance", 0.25, "min", 1, "max", 3),
+                Map.of("item", "LEATHER", "chance", 0.20, "min", 2, "max", 4),
+                Map.of("item", "STRING", "chance", 0.20, "min", 2, "max", 5),
+                Map.of("item", "IRON_INGOT", "chance", 0.15, "min", 1, "max", 2),
+                Map.of("item", "GUNPOWDER", "chance", 0.10, "min", 1, "max", 2),
+                Map.of("item", "REDSTONE", "chance", 0.08, "min", 1, "max", 3),
+                Map.of("item", "GOLD_NUGGET", "chance", 0.04, "min", 1, "max", 2),
+                Map.of("item", "FLINT", "chance", 0.10, "min", 1, "max", 2)
+        );
     }
 
     void applyDrops(EntityDeathEvent event) {
