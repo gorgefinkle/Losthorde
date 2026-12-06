@@ -626,13 +626,13 @@
       "locked": false,
       "allow_mirror_modeling": true,
       "from": [
-        -5.25,
-        19.5,
+        -6.8,
+        21.5,
         -0.5
       ],
       "to": [
-        -4.35,
-        22,
+        -4.25,
+        22.5,
         0.5
       ],
       "autouv": 0,
@@ -713,13 +713,13 @@
       "locked": false,
       "allow_mirror_modeling": true,
       "from": [
-        -5.45,
-        19,
+        -7.3,
+        21.2,
         -0.65
       ],
       "to": [
-        -4.15,
-        20,
+        -6.25,
+        22.8,
         0.65
       ],
       "autouv": 0,
@@ -800,13 +800,13 @@
       "locked": false,
       "allow_mirror_modeling": true,
       "from": [
-        4.35,
-        19.5,
+        4.25,
+        21.5,
         -0.5
       ],
       "to": [
-        5.25,
-        22,
+        6.8,
+        22.5,
         0.5
       ],
       "autouv": 0,
@@ -887,13 +887,13 @@
       "locked": false,
       "allow_mirror_modeling": true,
       "from": [
-        4.15,
-        19,
+        6.25,
+        21.2,
         -0.65
       ],
       "to": [
-        5.45,
-        20,
+        7.3,
+        22.8,
         0.65
       ],
       "autouv": 0,
