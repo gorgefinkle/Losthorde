@@ -149,29 +149,30 @@ def main() -> None:
         ("leg_right", "bone_leg_right", [2.0, 10.0, 0.0], 1.0),
     )
     views = (
-        ("Front_Three_Quarter", [48.0, 18.0, -20.0], [0.0, 14.0, 0.0], False),
-        ("Rear_Three_Quarter", [-48.0, 18.0, 20.0], [0.0, 14.0, 0.0], False),
-        ("Side_Profile", None, [0.0, 14.0, 0.0], False),
-        ("Stump_Close_Up", None, None, True),
+        ("Front_Three_Quarter", "front"),
+        ("Rear_Three_Quarter", "rear"),
+        ("Side_Profile", "side"),
+        ("Stump_Close_Up", "closeup"),
     )
 
     for missing_group, bone_group, local_pivot, side in variants:
         world_pivot = rotate_about(local_pivot, root["origin"], root["rotation"])
-        for view_name, fixed_camera, fixed_target, closeup in views:
-            target = world_pivot if closeup else fixed_target
-            if fixed_camera is not None:
-                camera = fixed_camera
-            elif closeup:
+        for view_name, view_kind in views:
+            closeup = view_kind == "closeup"
+            target = world_pivot if closeup else [0.0, 14.0, 0.0]
+            # Keep the missing limb on the camera-facing side. The mirrored
+            # variants need mirrored cameras or the torso occludes the stump.
+            if view_kind == "front":
+                camera = [side * 48.0, 18.0, -20.0]
+            elif view_kind == "rear":
+                camera = [side * 48.0, 18.0, 20.0]
+            elif view_kind == "side":
+                camera = [side * 60.0, 18.0, 0.0]
+            else:
                 camera = [
                     target[0] + side * 28.0,
                     target[1] + 10.0,
                     target[2] + 18.0,
-                ]
-            else:
-                camera = [
-                    target[0] + side * 60.0,
-                    target[1] + 5.0,
-                    target[2],
                 ]
 
             renderer = CrawlerRenderer(model, texture)
