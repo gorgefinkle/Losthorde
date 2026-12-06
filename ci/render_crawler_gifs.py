@@ -141,6 +141,26 @@ FACE_VERTICES = {
 }
 
 
+def crawler_compatible_texture(source):
+    """Match the integrated BetterModel pack: add the full left-arm UV island."""
+    image = source.convert("RGBA").copy()
+    # Copy the 16x12 side-face UV island from the original right arm to the
+    # dedicated left-arm island. Destination trails source by eight pixels.
+    for y in range(12):
+        for x in range(16):
+            image.putpixel((32 + x, 52 + y), image.getpixel((40 + x, 20 + y)))
+    # Copy the upper and lower end caps into their dedicated left-arm islands.
+    for y in range(4):
+        for x in range(4):
+            image.putpixel((36 + x, 48 + y), image.getpixel((44 + x, 16 + y)))
+            image.putpixel((40 + x, 48 + y), image.getpixel((48 + x, 16 + y)))
+    for y in range(52, 64):
+        for x in range(32, 48):
+            if image.getpixel((x, y))[3] == 0:
+                raise ValueError(f"Empty left-arm UV texel at {x},{y}")
+    return image
+
+
 class CrawlerRenderer:
     def __init__(self, model, texture):
         self.model = model
@@ -293,9 +313,11 @@ def main():
     args = parser.parse_args()
 
     model = json.loads(Path(args.model).read_text(encoding="utf-8"))
-    texture = Image.open(args.texture)
-    if texture.size != (64,64):
-        raise SystemExit(f"Expected 64x64 zombie skin, got {texture.size}")
+    raw_texture = Image.open(args.texture).convert("RGBA")
+    if raw_texture.size != (64,64):
+        raise SystemExit(f"Expected 64x64 zombie skin, got {raw_texture.size}")
+    # Use the same populated left-arm skin that BetterModelPackHook injects.
+    texture = crawler_compatible_texture(raw_texture)
     root = next((g for g in model["groups"] if g["name"] == "root"), None)
     if not root or root.get("rotation") != [-90,0,0]:
         raise SystemExit("Crawler root must retain the approved horizontal -90 degree rotation")
