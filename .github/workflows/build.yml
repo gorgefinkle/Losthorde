@@ -128,6 +128,19 @@ jobs:
                       gait = next(a for a in model["animations"] if a["name"] == "heavy_walk")
                       assert group_by_name["shoe_left"]["uuid"] not in gait["animators"], "Hulk feet must inherit leg motion"
                       assert group_by_name["shoe_right"]["uuid"] not in gait["animators"], "Hulk feet must inherit leg motion"
+                      # Heavy walk must use a contralateral gait: each arm follows the opposite leg.
+                      gait_animators = {v["name"]: v for v in gait["animators"].values()}
+                      def gait_angle(name, time):
+                          keys = gait_animators[name]["keyframes"]
+                          key = min(keys, key=lambda item: abs(float(item["time"]) - time))
+                          return float(key["data_points"][0]["x"])
+                      for time in (0.0, 0.6):
+                          arm_l, arm_r = gait_angle("arm_left", time), gait_angle("arm_right", time)
+                          leg_l, leg_r = gait_angle("leg_left", time), gait_angle("leg_right", time)
+                          assert arm_l * leg_l < 0 and arm_r * leg_r < 0, "Hulk arms must swing opposite the legs on the same side"
+                          assert arm_l * leg_r > 0 and arm_r * leg_l > 0, "Hulk arm swing must be contralateral to the corresponding walking leg"
+                          assert abs(arm_l + arm_r) < 1e-5, "Hulk arm keyframes must remain mirrored"
+                          assert abs(arm_l) <= 14 and abs(arm_r) <= 14, "Hulk arm swing must stay within the audited 14-degree range"
                   assert model["textures"][0]["name"] == "-infected_skin.png", f"{path} must keep the UV image internal-only"
                   assert len(model["textures"]) == 2 and model["textures"][1]["name"] == "unused_pack_gate.png", f"{path} must have an unreferenced BetterModel import gate"
                   assert model["textures"][1]["id"] == "1", f"{path} unused import gate must be texture id 1"
