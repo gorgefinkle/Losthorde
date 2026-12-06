@@ -71,7 +71,7 @@ def save_gif(renderer, animation, hidden_group, bone_group, output: Path, closeu
         centre_x = (min_x + max_x) / 2.0
         centre_y = (min_y + max_y) / 2.0
         scale = 23.0
-        floor_y = 260.0
+        floor_y = 250.0
         frame_min_y = centre_y - 130.0 / scale
     else:
         all_points = [point for _, projected in poses for point in projected]
