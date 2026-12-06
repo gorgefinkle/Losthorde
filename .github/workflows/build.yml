@@ -28,6 +28,8 @@ jobs:
         run: mvn -B -ntp -DskipTests package
       - name: Audit Crawler neck attachment and full death animation
         run: python3 ci/audit_crawler_animations.py src/main/resources/bettermodel/models/deadstreets_crawler.bbmodel
+      - name: Audit all Crawler limb-loss combinations and bone-stump geometry
+        run: python3 ci/audit_crawler_variants.py src/main/resources/bettermodel/models/deadstreets_crawler.bbmodel
       - name: Render upright Crawler crawl, attack, damage and death GIFs from Blockbench
         run: |
           python3 -m venv .preview-venv
@@ -36,11 +38,19 @@ jobs:
             --model src/main/resources/bettermodel/models/deadstreets_crawler.bbmodel \
             --texture src/main/resources/bettermodel/zombie_base.png \
             --output-dir preview/crawler
+      - name: Render intact and all 15 Crawler limb-loss variants
+        run: |
+          .preview-venv/bin/python ci/render_crawler_variants.py \\
+            --model src/main/resources/bettermodel/models/deadstreets_crawler.bbmodel \\
+            --texture src/main/resources/bettermodel/zombie_base.png \\
+            --output preview/crawler/Crawler_Limb_Loss_Variants.png
       - name: Upload Crawler animation GIF previews
         uses: actions/upload-artifact@v4
         with:
           name: DeadStreets-R49-Crawler-GIFs
-          path: preview/crawler/Crawler_*.gif
+          path: |
+            preview/crawler/Crawler_*.gif
+            preview/crawler/Crawler_Limb_Loss_Variants.png
           if-no-files-found: error
           retention-days: 30
       - name: Verify optional BetterModel integration and packaged Blockbench assets
@@ -517,6 +527,7 @@ jobs:
           assert 'ZOMBIE_TEXTURE_PACK_PATH = "assets/deadstreets/textures/entity/zombie_base.png"' in pack_hook, "Bundled vanilla base-skin path is missing"
           assert 'plugin.getResource(ZOMBIE_TEXTURE_PLUGIN_RESOURCE)' in pack_hook, "Pack hook must load the skin packaged in the plugin JAR"
           assert 'byte[] crawlerCompatibleZombieTexture = withCrawlerLeftArmUvIsland(vanillaZombieTexture)' in pack_hook, "Crawler's distinct left-arm UV island is not generated"
+          assert 'drawCrawlerBoneAtlas(image)' in pack_hook and 'bone_arm_left' in identity, "Crawler exposed bone UV atlas and model parts must be included"
           assert 'addAsset(assets, ZOMBIE_TEXTURE_PACK_PATH, crawlerCompatibleZombieTexture)' in pack_hook, "Crawler-compatible zombie skin is not injected into BetterModel's generated pack"
           assert 'image.getRGB(40 + x, 20 + y)' in pack_hook and 'image.setRGB(32 + x, 52 + y' in pack_hook, "Unique left-arm UV island must contain copied vanilla arm pixels"
           assert 'Crawler left-arm UV island contains transparent pixels' in pack_hook, "Pack hook must reject a blank left-arm texture island"
@@ -647,8 +658,8 @@ jobs:
           SERVER_PID=$!
           READY=0
           for attempt in $(seq 1 300); do
-            if grep -Fq 'BetterModel integrated pack smoke test passed' logs/latest.log 2>/dev/null && grep -Fq 'BetterModel Crawler damage animation API smoke test passed' logs/latest.log 2>/dev/null && grep -Fq 'BetterModel Crawler death animation API smoke test passed' logs/latest.log 2>/dev/null; then READY=1; break; fi
-            if grep -Eq 'Error occurred while enabling DeadStreets|NoClassDefFoundError|NoSuchMethodError|BetterModel did not import both|BetterModel pack injection failed|BetterModel integrated pack audit failed|Expected 16 Dead Streets item/model parts|Expected all 16 named Dead Streets body parts' logs/latest.log 2>/dev/null; then break; fi
+            if grep -Fq 'BetterModel integrated pack smoke test passed' logs/latest.log 2>/dev/null && grep -Fq 'BetterModel Crawler damage animation API smoke test passed' logs/latest.log 2>/dev/null && grep -Fq 'BetterModel Crawler death animation API smoke test passed' logs/latest.log 2>/dev/null && grep -Fq 'BetterModel Crawler limb-loss variant API smoke test passed' logs/latest.log 2>/dev/null; then READY=1; break; fi
+            if grep -Eq 'Error occurred while enabling DeadStreets|NoClassDefFoundError|NoSuchMethodError|BetterModel did not import both|BetterModel pack injection failed|BetterModel integrated pack audit failed|Expected 20 Dead Streets item/model parts|Expected all 20 named Dead Streets body parts' logs/latest.log 2>/dev/null; then break; fi
             if ! kill -0 "$SERVER_PID" 2>/dev/null; then break; fi
             sleep 1
           done
@@ -663,6 +674,7 @@ jobs:
           grep -F 'BetterModel Crawler attack animation API smoke test passed' logs/latest.log
           grep -F 'BetterModel Crawler damage animation API smoke test passed' logs/latest.log
           grep -F 'BetterModel Crawler death animation API smoke test passed' logs/latest.log
+          grep -F 'BetterModel Crawler limb-loss variant API smoke test passed' logs/latest.log
           grep -F 'BetterModel integrated pack smoke test passed' logs/latest.log
           grep -F 'internal-placeholder-images-audited=4, matching-placeholder-pngs=0' logs/latest.log
           python3 - <<'PY'

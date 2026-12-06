@@ -158,6 +158,22 @@ def crawler_compatible_texture(source):
         for x in range(32, 48):
             if image.getpixel((x, y))[3] == 0:
                 raise ValueError(f"Empty left-arm UV texel at {x},{y}")
+    bone_pattern = [
+        [0,1,2,3,3,2,1,0], [1,2,3,4,4,3,2,1],
+        [1,2,3,4,4,3,2,1], [0,1,2,3,3,2,1,0],
+        [0,1,2,3,3,2,1,0], [1,2,3,4,4,3,2,1],
+        [1,2,2,3,3,2,2,1], [0,1,1,2,2,1,1,0],
+    ]
+    bone_palettes = [
+        [(156,124,77,255),(183,153,99,255),(214,192,142,255),(234,220,183,255),(243,233,209,255)],
+        [(149,118,75,255),(179,148,96,255),(210,186,136,255),(231,213,173,255),(242,230,201,255)],
+        [(161,132,85,255),(188,160,106,255),(219,198,152,255),(236,223,187,255),(245,236,213,255)],
+        [(151,123,80,255),(184,155,103,255),(213,191,145,255),(235,221,184,255),(244,233,208,255)],
+    ]
+    for tile, base_x in enumerate((24,32,40,48)):
+        for y in range(8):
+            for x in range(8):
+                image.putpixel((base_x+x,y), bone_palettes[tile][bone_pattern[y][x]])
     return image
 
 
@@ -225,7 +241,9 @@ class CrawlerRenderer:
         relative = vec_sub(point, self.target)
         return (dot(relative, self.right), dot(relative, self.up), dot(relative, self.forward))
 
-    def pose_faces(self, animation, time_value):
+    def pose_faces(self, animation, time_value, hidden_groups=None, visible_groups=None):
+        hidden_groups = set(hidden_groups or ())
+        visible_groups = set(visible_groups or ())
         tracks = animation.get("animators", {})
         rendered = []
         all_projected = []
@@ -234,6 +252,11 @@ class CrawlerRenderer:
             x1,y1,z1 = [float(v) for v in element["to"]]
             owner = self.element_group.get(element["uuid"])
             chain = self.group_chain(owner)
+            if any(group.get("name") in hidden_groups for group in chain):
+                continue
+            if any(group.get("visibility", True) is False and group.get("name") not in visible_groups
+                   for group in chain):
+                continue
             for face_name, make_vertices in FACE_VERTICES.items():
                 face = element.get("faces", {}).get(face_name)
                 if not face or "uv" not in face:

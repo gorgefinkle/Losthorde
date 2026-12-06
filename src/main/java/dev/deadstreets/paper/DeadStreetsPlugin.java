@@ -200,6 +200,16 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
             if (!models.attach(testCrawler, "deadstreets_crawler", "crawl")) {
                 throw new IllegalStateException("BetterModel could not attach the Crawler model for its attack animation smoke test");
             }
+            for (int mask = 0; mask < 16; mask++) {
+                crawlers.prepareTest(testCrawler, mask);
+                crawlers.refresh(testCrawler);
+                if (!models.configureCrawlerLimbs(testCrawler, mask)) {
+                    throw new IllegalStateException("BetterModel could not apply Crawler limb-loss variant mask " + mask);
+                }
+            }
+            crawlers.prepareTest(testCrawler, 5);
+            crawlers.refresh(testCrawler);
+            getLogger().info("BetterModel Crawler limb-loss variant API smoke test passed: all 16 masks toggled.");
             if (!models.playOneShot(testCrawler, "attack")) {
                 throw new IllegalStateException("BetterModel rejected the Crawler attack one-shot animation");
             }

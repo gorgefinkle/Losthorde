@@ -21,6 +21,8 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 /** Optional BetterModel 3.x bridge. Reflection keeps Paper-only CI and fallback servers loadable. */
 final class BetterModelBridge {
@@ -215,6 +217,65 @@ final class BetterModelBridge {
             plugin.getLogger().warning("Could not play infected animation '" + animation + "': " + failure.getMessage());
             return false;
         }
+    }
+
+
+    /**
+     * Hide missing limb groups and reveal their matching bone spur on this entity's individual
+     * tracker. The shared Blockbench model/resource pack remains the same for every Crawler.
+     */
+    boolean configureCrawlerLimbs(Zombie zombie, int missingMask) {
+        Object tracker = trackers.get(zombie.getUniqueId());
+        if (tracker == null) return false;
+        int mask = dev.deadstreets.core.CrawlerLimbLoss.sanitize(missingMask);
+        try {
+            Method forceUpdate = tracker.getClass().getMethod("forceUpdate", boolean.class);
+            Predicate<Object> allBones = ignored -> true;
+            String[][] pairs = {
+                    {"arm_left", "bone_arm_left"},
+                    {"arm_right", "bone_arm_right"},
+                    {"leg_left", "bone_leg_left"},
+                    {"leg_right", "bone_leg_right"}
+            };
+            int[] bits = {
+                    dev.deadstreets.core.CrawlerLimbLoss.ARM_LEFT,
+                    dev.deadstreets.core.CrawlerLimbLoss.ARM_RIGHT,
+                    dev.deadstreets.core.CrawlerLimbLoss.LEG_LEFT,
+                    dev.deadstreets.core.CrawlerLimbLoss.LEG_RIGHT
+            };
+            for (int i = 0; i < pairs.length; i++) {
+                boolean missing = (mask & bits[i]) != 0;
+                if (!setCrawlerBoneVisible(tracker, allBones, pairs[i][0], !missing)
+                        || !setCrawlerBoneVisible(tracker, allBones, pairs[i][1], missing)) {
+                    throw new IllegalStateException("BetterModel did not expose the limb and spur groups for " + pairs[i][0]);
+                }
+            }
+            forceUpdate.invoke(tracker, true);
+            return true;
+        } catch (ReflectiveOperationException | RuntimeException failure) {
+            plugin.getLogger().warning("Could not apply Crawler limb-loss mask " + mask + " to "
+                    + zombie.getUniqueId() + ": " + failure.getMessage());
+            return false;
+        }
+    }
+
+    private boolean setCrawlerBoneVisible(Object tracker, Predicate<Object> allBones,
+                                           String boneName, boolean visible) throws ReflectiveOperationException {
+        Object bone = tracker.getClass().getMethod("bone", String.class).invoke(tracker, boneName);
+        if (bone == null) return false;
+        ClassLoader loader = plugin.getClass().getClassLoader();
+        Class<?> renderedBoneType = Class.forName("kr.toxicity.model.api.bone.RenderedBone", true, loader);
+        Class<?> displayType = Class.forName("kr.toxicity.model.api.nms.ModelDisplay", true, loader);
+        Method apply = renderedBoneType.getMethod("applyAtDisplay", Predicate.class, Consumer.class);
+        Method invisible = displayType.getMethod("invisible", boolean.class);
+        Consumer<Object> visibility = display -> {
+            try {
+                invisible.invoke(display, !visible);
+            } catch (ReflectiveOperationException failure) {
+                throw new IllegalStateException("BetterModel ModelDisplay visibility call failed", failure);
+            }
+        };
+        return Boolean.TRUE.equals(apply.invoke(bone, allBones, visibility));
     }
 
     void forgetEntity(Zombie zombie) {

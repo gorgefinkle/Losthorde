@@ -1,5 +1,7 @@
 package dev.deadstreets.paper;
 
+import dev.deadstreets.core.CrawlerLimbLoss;
+
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.event.EventHandler;
@@ -28,6 +30,7 @@ import org.bukkit.util.Vector;
 final class CrawlerManager implements Listener {
     private final DeadStreetsPlugin plugin;
     private final NamespacedKey crawlerKey;
+    private final NamespacedKey limbLossKey;
     private final Map<UUID, Long> attackCooldowns = new HashMap<>();
     private final Map<UUID, Long> damageCooldowns = new HashMap<>();
     private final Set<UUID> dying = new HashSet<>();
@@ -36,6 +39,7 @@ final class CrawlerManager implements Listener {
     CrawlerManager(DeadStreetsPlugin plugin) {
         this.plugin = plugin;
         this.crawlerKey = new NamespacedKey(plugin, "special_infected_crawler_v1");
+        this.limbLossKey = new NamespacedKey(plugin, "crawler_limb_loss_v1");
         Bukkit.getPluginManager().registerEvents(this, plugin);
     }
 
@@ -120,6 +124,67 @@ final class CrawlerManager implements Listener {
     }
     void prepareTest(Zombie zombie) {
         zombie.getPersistentDataContainer().set(crawlerKey, PersistentDataType.BYTE, (byte) 1);
+        ensureLimbLossMask(zombie);
+    }
+
+    /** Deterministic variant hook used by CI to exercise every possible limb combination. */
+    void prepareTest(Zombie zombie, int mask) {
+        zombie.getPersistentDataContainer().set(crawlerKey, PersistentDataType.BYTE, (byte) 1);
+        int clean = plugin.getConfig().getBoolean("special-infected.crawler.limb-loss.enabled", true)
+                ? CrawlerLimbLoss.sanitize(mask) : 0;
+        zombie.getPersistentDataContainer().set(limbLossKey, PersistentDataType.BYTE, (byte) clean);
+    }
+
+    int limbLossMask(Zombie zombie) {
+        if (!plugin.getConfig().getBoolean("special-infected.crawler.limb-loss.enabled", true)) return 0;
+        Byte stored = zombie.getPersistentDataContainer().get(limbLossKey, PersistentDataType.BYTE);
+        return stored == null ? ensureLimbLossMask(zombie) : CrawlerLimbLoss.sanitize(stored);
+    }
+
+    private int ensureLimbLossMask(Zombie zombie) {
+        var pdc = zombie.getPersistentDataContainer();
+        if (!plugin.getConfig().getBoolean("special-infected.crawler.limb-loss.enabled", true)) {
+            pdc.set(limbLossKey, PersistentDataType.BYTE, (byte) 0);
+            return 0;
+        }
+        Byte stored = pdc.get(limbLossKey, PersistentDataType.BYTE);
+        if (stored != null) return CrawlerLimbLoss.sanitize(stored);
+        int selected = chooseLimbLossMask();
+        pdc.set(limbLossKey, PersistentDataType.BYTE, (byte) selected);
+        return selected;
+    }
+
+    /** Weighted loss count: single-limb variants are most common; combinations become rarer. */
+    private int chooseLimbLossMask() {
+        var config = plugin.getConfig();
+        double[] weights = {
+                Math.max(0.0, config.getDouble("special-infected.crawler.limb-loss.weights.intact", 0.08)),
+                Math.max(0.0, config.getDouble("special-infected.crawler.limb-loss.weights.one-limb", 0.52)),
+                Math.max(0.0, config.getDouble("special-infected.crawler.limb-loss.weights.two-limbs", 0.28)),
+                Math.max(0.0, config.getDouble("special-infected.crawler.limb-loss.weights.three-limbs", 0.10)),
+                Math.max(0.0, config.getDouble("special-infected.crawler.limb-loss.weights.four-limbs", 0.02))
+        };
+        double total = java.util.Arrays.stream(weights).sum();
+        if (!(total > 0.0) || !Double.isFinite(total)) return 0;
+        double roll = ThreadLocalRandom.current().nextDouble(total);
+        int missingCount = 0;
+        for (int count = 0; count < weights.length; count++) {
+            roll -= weights[count];
+            if (roll < 0.0) { missingCount = count; break; }
+        }
+        int[] bits = {CrawlerLimbLoss.ARM_LEFT, CrawlerLimbLoss.ARM_RIGHT,
+                CrawlerLimbLoss.LEG_LEFT, CrawlerLimbLoss.LEG_RIGHT};
+        for (int i = bits.length - 1; i > 0; i--) {
+            int swap = ThreadLocalRandom.current().nextInt(i + 1);
+            int temp = bits[i]; bits[i] = bits[swap]; bits[swap] = temp;
+        }
+        int mask = 0;
+        for (int i = 0; i < missingCount; i++) mask |= bits[i];
+        return mask;
+    }
+
+    String limbVariantDescription(Zombie zombie) {
+        return CrawlerLimbLoss.description(limbLossMask(zombie));
     }
     void assign(Zombie zombie) {
         if (!enabled() || isCrawler(zombie)) return;
@@ -137,9 +202,11 @@ final class CrawlerManager implements Listener {
         applyCrawlPose(zombie);
     }
     private void applyCrawlPose(Zombie zombie) {
-        // The custom BetterModel supplies the horizontal body and crawl animation.
-        // Keep the native zombie upright so any visual fallback is an ordinary vanilla zombie.
-        plugin.models().attach(zombie, "deadstreets_crawler", "crawl");
+        // One shared rig, with per-entity limb visibility and bone-spur swaps.
+        var models = plugin.models();
+        if (models == null) return;
+        if (models.attach(zombie, "deadstreets_crawler", "crawl"))
+            models.configureCrawlerLimbs(zombie, limbLossMask(zombie));
     }
     private void applyAttributes(Zombie zombie) {
         // The custom model UVs and items-atlas alias target the adult zombie skin. Baby zombies use
@@ -148,8 +215,17 @@ final class CrawlerManager implements Listener {
         // Keep native zombie dimensions; the horizontal profile belongs to the custom model.
         set(zombie, Attribute.SCALE, 1.0);
         set(zombie, Attribute.MAX_HEALTH, clamp(plugin.getConfig().getDouble("special-infected.crawler.max-health", 24.0), 10.0, 60.0));
-        set(zombie, Attribute.MOVEMENT_SPEED, clamp(plugin.getConfig().getDouble("special-infected.crawler.movement-speed", 0.20), 0.08, 0.35));
-        set(zombie, Attribute.ATTACK_DAMAGE, clamp(plugin.getConfig().getDouble("special-infected.crawler.attack-damage", 5.0), 2.0, 16.0));
+        int missingMask = limbLossMask(zombie);
+        double baseSpeed = clamp(plugin.getConfig().getDouble("special-infected.crawler.movement-speed", 0.20), 0.08, 0.35);
+        double baseDamage = clamp(plugin.getConfig().getDouble("special-infected.crawler.attack-damage", 5.0), 2.0, 16.0);
+        double legSpeedMultiplier = clamp(plugin.getConfig().getDouble(
+                "special-infected.crawler.limb-loss.speed-per-missing-leg", 0.72), 0.1, 1.0);
+        double armDamageMultiplier = clamp(plugin.getConfig().getDouble(
+                "special-infected.crawler.limb-loss.attack-per-missing-arm", 0.65), 0.1, 1.0);
+        set(zombie, Attribute.MOVEMENT_SPEED,
+                CrawlerLimbLoss.movementSpeed(baseSpeed, missingMask, legSpeedMultiplier));
+        set(zombie, Attribute.ATTACK_DAMAGE,
+                CrawlerLimbLoss.attackDamage(baseDamage, missingMask, armDamageMultiplier));
         AttributeInstance maxHealth = zombie.getAttribute(Attribute.MAX_HEALTH);
         if (maxHealth != null && zombie.getHealth() > maxHealth.getValue()) zombie.setHealth(maxHealth.getValue());
         zombie.setPersistent(true);
@@ -220,7 +296,8 @@ final class CrawlerManager implements Listener {
             return (force ? "DEV FORCE: spawned uncounted test Crawler " : "Spawned test Crawler ")
                     + zombie.getUniqueId() + " at " + actual.getWorld().getName() + " "
                     + actual.getBlockX() + " " + actual.getBlockY() + " " + actual.getBlockZ()
-                    + ". BetterModel tracker: " + (trackerCreated ? "created; viewer packets requested (client render not yet verified)" : "unavailable; vanilla zombie fallback remains visible")
+                    + ". Limb variant: " + limbVariantDescription(zombie) + "."
+                    + " BetterModel tracker: " + (trackerCreated ? "created; viewer packets requested (client render not yet verified)" : "unavailable; vanilla zombie fallback remains visible")
                     + ". It was placed in front of you when a safe spot was available.";
         } catch (RuntimeException failure) {
             if (!force) plugin.budget().rollback();

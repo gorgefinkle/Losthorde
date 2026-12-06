@@ -219,3 +219,15 @@ special-infected:
     max-health: 24.0
     movement-speed: 0.20
     attack-damage: 5.0
+    limb-loss:
+      enabled: true
+      # Speed is multiplied once per missing leg; attack damage is multiplied once per missing arm.
+      speed-per-missing-leg: 0.72
+      attack-per-missing-arm: 0.65
+      # Weighted count of missing limbs; combinations within each count are uniformly selected.
+      weights:
+        intact: 0.08
+        one-limb: 0.52
+        two-limbs: 0.28
+        three-limbs: 0.10
+        four-limbs: 0.02

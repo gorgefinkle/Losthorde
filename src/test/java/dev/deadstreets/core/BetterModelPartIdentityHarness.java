@@ -9,8 +9,14 @@ public final class BetterModelPartIdentityHarness {
     }
     public static void main(String[] args) {
         var ids = BetterModelPartIdentity.expectedItemIds();
-        check(ids.size() == 16, "there are 16 stable model-part item IDs");
-        check(ids.size() == 7 + 9, "Crawler has seven parts and Hulk retains nine");
+        check(ids.size() == 20, "there are 20 stable model-part item IDs");
+        check(ids.size() == 11 + 9, "Crawler has seven body parts plus four bone spurs and Hulk retains nine");
+        check(ids.contains("deadstreets_crawler_bone_arm_left"), "left arm bone spur has stable identity");
+        check(ids.contains("deadstreets_crawler_bone_arm_right"), "right arm bone spur has stable identity");
+        check(ids.contains("deadstreets_crawler_bone_leg_left"), "left leg bone spur has stable identity");
+        check(ids.contains("deadstreets_crawler_bone_leg_right"), "right leg bone spur has stable identity");
+        check(BetterModelPartIdentity.itemIdFromPath("assets/bettermodel/items/c/deadstreets_crawler_bone_leg_right.json")
+                .equals("deadstreets_crawler_bone_leg_right"), "Crawler bone-spur item path is recognized");
         check(!ids.contains("deadstreets_crawler_shoe_left"), "Crawler has no separate foot part");
         check(ids.contains("deadstreets_hulk_shoe_left"), "Hulk retains its separate foot part");
         check(BetterModelPartIdentity.itemIdFromPath(

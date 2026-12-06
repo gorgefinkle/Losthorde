@@ -30,3 +30,4 @@ mkdir -p build/core
 "$JAVA" -ea -cp build/core dev.deadstreets.core.HordeArrivalHarness
 
 "$JAVA" -ea -cp build/core dev.deadstreets.core.BetterModelPartIdentityHarness
+"$JAVA" -ea -cp build/core dev.deadstreets.core.CrawlerLimbLossHarness

@@ -320,9 +320,39 @@ final class BetterModelPackHook {
                     throw new IOException("Crawler left-arm UV island contains transparent pixels at " + x + "," + y);
             }
         }
+        drawCrawlerBoneAtlas(image);
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         if (!ImageIO.write(image, "png", output)) throw new IOException("PNG writer unavailable for Crawler UV island.");
         return output.toByteArray();
+    }
+
+
+    /** Four 8x8 ivory/tan bone tiles occupy the unused top strip of the 64x64 zombie skin. */
+    private static void drawCrawlerBoneAtlas(BufferedImage image) {
+        int[][] pattern = {
+                {0,1,2,3,3,2,1,0},
+                {1,2,3,4,4,3,2,1},
+                {1,2,3,4,4,3,2,1},
+                {0,1,2,3,3,2,1,0},
+                {0,1,2,3,3,2,1,0},
+                {1,2,3,4,4,3,2,1},
+                {1,2,2,3,3,2,2,1},
+                {0,1,1,2,2,1,1,0}
+        };
+        int[][] palettes = {
+                {0xff9c7c4d,0xffb79963,0xffd6c08e,0xffeadcb7,0xfff3e9d1},
+                {0xff95764b,0xffb39460,0xffd2ba88,0xffe7d5ad,0xfff2e6c9},
+                {0xffa18455,0xffbca06a,0xffdbc698,0xffecdfbb,0xfff5ecd5},
+                {0xff977b50,0xffb89b67,0xffd5bf91,0xffebddb8,0xfff4e9d0}
+        };
+        int[] bases = {24,32,40,48};
+        for (int tile = 0; tile < bases.length; tile++) {
+            for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++)
+                image.setRGB(bases[tile] + x, y, palettes[tile][pattern[y][x]]);
+        }
+        for (int base : bases) for (int y = 0; y < 8; y++) for (int x = 0; x < 8; x++)
+            if (((image.getRGB(base + x, y) >>> 24) & 0xff) == 0)
+                throw new IllegalStateException("Crawler bone atlas contains a transparent texel at " + (base+x) + "," + y);
     }
 
     private static boolean isPng64x64(byte[] bytes) {

@@ -67,6 +67,23 @@ for side in ("left", "right"):
 assert head_cube["from"][1] <= torso_cube["to"][1] - 0.7, "Crawler head base must overlap the torso enough to hide the neck seam"
 assert abs((head_cube["to"][1]-head_cube["from"][1])-8.0) < 1e-6, "Crawler head must preserve its 8-unit height while overlapping the torso"
 
+
+bone_groups = {g["name"]: g for g in model["groups"]}
+root_group = bone_groups["root"]
+torso_group = bone_groups["torso"]
+bone_tiles = {"bone_arm_left": 24, "bone_arm_right": 32, "bone_leg_left": 40, "bone_leg_right": 48}
+for name, tile_x in bone_tiles.items():
+    group = bone_groups.get(name)
+    assert group is not None and group.get("visibility") is False, f"{name} must exist but stay hidden in the intact default"
+    parent = torso_group if "arm" in name else root_group
+    assert group["uuid"] in parent["children"], f"{name} must inherit its shoulder/hip movement"
+    shaft = next(e for e in model["elements"] if e["name"] == name)
+    tip = next(e for e in model["elements"] if e["name"] == "bone_tip_" + name.removeprefix("bone_"))
+    assert shaft["uuid"] in group["children"] and tip["uuid"] in group["children"], f"{name} needs a shaft and exposed tip"
+    assert shaft["faces"]["north"]["uv"] == [tile_x, 0, tile_x+2, 4], f"{name} shaft requires a unique bone UV tile"
+    assert tip["faces"]["north"]["uv"] == [tile_x+4, 4, tile_x+6, 6], f"{name} tip requires a unique bone UV tile"
+    assert all(face.get("texture") == 0 for piece in (shaft, tip) for face in piece["faces"].values())
+
 for clip_name in ("attack", "damage", "death"):
     clip = clips.get(clip_name)
     assert clip is not None, f"Missing Crawler {clip_name} animation"

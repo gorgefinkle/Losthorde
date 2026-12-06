@@ -15,7 +15,8 @@ public final class BetterModelPartIdentity {
     private static final Map<String, List<String>> PARTS_BY_MODEL = Map.of(
             "deadstreets_crawler", List.of(
                     "head", "torso", "arm_left", "arm_right",
-                    "leg_left", "leg_right", "shirt_trim"
+                    "leg_left", "leg_right", "shirt_trim",
+                    "bone_arm_left", "bone_arm_right", "bone_leg_left", "bone_leg_right"
             ),
             "deadstreets_hulk", List.of(
                     "head", "torso", "arm_left", "arm_right",
