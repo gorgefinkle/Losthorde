@@ -211,7 +211,7 @@ final class BetterModelBridge {
             Method animate = tracker.getClass().getMethod("animate", String.class, modifierClass);
             return Boolean.TRUE.equals(animate.invoke(tracker, animation, modifier));
         } catch (ReflectiveOperationException | RuntimeException failure) {
-            plugin.getLogger().warning("Could not play Hulk animation '" + animation + "': " + failure.getMessage());
+            plugin.getLogger().warning("Could not play infected animation '" + animation + "': " + failure.getMessage());
             return false;
         }
     }
