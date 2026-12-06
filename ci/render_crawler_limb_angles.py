@@ -218,6 +218,23 @@ def main() -> None:
         if texture.crop((u0, v0, u1, v1)).getchannel("A").getextrema() != (255, 255):
             raise SystemExit(f"shirt_trim.{face_name} still samples transparent texture pixels")
 
+    # Reject any accidental UV mapping into transparent vanilla skin
+    # regions. This catches black-box regressions before a GIF can be uploaded.
+    for element in model["elements"]:
+        for face_name, face in element.get("faces", {}).items():
+            uv = face.get("uv")
+            if not uv:
+                continue
+            u0, v0, u1, v1 = [int(round(value)) for value in uv]
+            crop = texture.crop((u0, v0, u1, v1))
+            if crop.width < 1 or crop.height < 1:
+                raise SystemExit(f"{element['name']}.{face_name} has an empty UV crop")
+            alpha_min, alpha_max = crop.getchannel("A").getextrema()
+            if alpha_min != 255:
+                raise SystemExit(
+                    f"{element['name']}.{face_name} samples transparent texture texels"
+                )
+
     # Validate the feet against the vanilla adult-zombie 64x64 UV layout.
     expected_foot_uvs = {
         "leg_right": {"down": [4, 28, 8, 32], "up": [4, 16, 8, 20]},
