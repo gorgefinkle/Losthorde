@@ -51,6 +51,12 @@ def rotate(point, angles):
     x,y = cz*x-sz*y, sz*x+cz*y
     return [x,y,z]
 
+
+head_cube = next(e for e in model["elements"] if e["name"] == "head")
+torso_cube = next(e for e in model["elements"] if e["name"] == "torso")
+assert head_cube["from"][1] <= torso_cube["to"][1] - 0.7, "Crawler head base must overlap the torso enough to hide the neck seam"
+assert abs((head_cube["to"][1]-head_cube["from"][1])-8.0) < 1e-6, "Crawler head must preserve its 8-unit height while overlapping the torso"
+
 for clip_name in ("attack", "damage", "death"):
     clip = clips.get(clip_name)
     assert clip is not None, f"Missing Crawler {clip_name} animation"
@@ -77,7 +83,7 @@ for clip_name in ("attack", "damage", "death"):
             t = float(key["time"])
             base = sample(torso,"rotation",t)
             follow = values(key)
-            assert max(abs(follow[i]-base[i]) for i in range(3)) <= 7.2, (
+            assert max(abs(follow[i]-base[i]) for i in range(3)) <= 3.2, (
                 f"{clip_name}: head is no longer following torso at {t:.3f}s"
             )
 
