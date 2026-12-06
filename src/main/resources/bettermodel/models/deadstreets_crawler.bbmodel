@@ -626,19 +626,19 @@
       "locked": false,
       "allow_mirror_modeling": true,
       "from": [
-        -5,
+        -6.2,
         17.5,
         -0.7
       ],
       "to": [
-        -3.5999999999999996,
+        -4.8,
         22,
         0.7
       ],
       "autouv": 0,
       "color": 1,
       "origin": [
-        -4.3,
+        -5.5,
         22,
         0
       ],
@@ -713,19 +713,19 @@
       "locked": false,
       "allow_mirror_modeling": true,
       "from": [
-        -5.7,
+        -6.9,
         16.8,
         -0.95
       ],
       "to": [
-        -2.8999999999999995,
+        -4.1,
         18.2,
         0.95
       ],
       "autouv": 0,
       "color": 1,
       "origin": [
-        -4.3,
+        -5.5,
         22,
         0
       ],
@@ -800,19 +800,19 @@
       "locked": false,
       "allow_mirror_modeling": true,
       "from": [
-        3.5999999999999996,
+        4.8,
         17.5,
         -0.7
       ],
       "to": [
-        5,
+        6.2,
         22,
         0.7
       ],
       "autouv": 0,
       "color": 1,
       "origin": [
-        4.3,
+        5.5,
         22,
         0
       ],
@@ -887,19 +887,19 @@
       "locked": false,
       "allow_mirror_modeling": true,
       "from": [
-        2.8999999999999995,
+        4.1,
         16.8,
         -0.95
       ],
       "to": [
-        5.7,
+        6.9,
         18.2,
         0.95
       ],
       "autouv": 0,
       "color": 1,
       "origin": [
-        4.3,
+        5.5,
         22,
         0
       ],
@@ -1539,14 +1539,14 @@
       "export": true,
       "locked": false,
       "origin": [
-        -4.3,
+        -4.5,
         22,
         0
       ],
       "rotation": [
         0,
         0,
-        -13
+        -90
       ],
       "color": 1,
       "children": [
@@ -1567,14 +1567,14 @@
       "export": true,
       "locked": false,
       "origin": [
-        4.3,
+        4.5,
         22,
         0
       ],
       "rotation": [
         0,
         0,
-        13
+        90
       ],
       "color": 1,
       "children": [
