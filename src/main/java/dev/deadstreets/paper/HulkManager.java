@@ -160,6 +160,12 @@ final class HulkManager {
 
         double keyChance = clamp(config.getDouble("special-infected.hulk.drops.rusted-key.chance", 0.005), 0.0, 1.0);
         if (chanceRoll.getAsDouble() < keyChance) drops.add(createRustedKey());
+
+        // The Evil Eye is an exceptionally rare utility drop. Its working default is
+        // intentionally configurable until the final drop rate is approved.
+        double pendantChance = clamp(config.getDouble(
+                "special-infected.hulk.drops.evil-eye-pendant.chance", 0.005), 0.0, 1.0);
+        if (chanceRoll.getAsDouble() < pendantChance) drops.add(plugin.evilEye().createPendant());
         return drops;
     }
 
@@ -239,7 +245,7 @@ final class HulkManager {
     }
 
     private static int roll(int min, int max, IntBinaryOperator amountRoll) {
-        return min == max ? min : boundedInt(amountRoll.applyAsInt(min, max), min, max);
+        return min == max ? min : Math.max(min, Math.min(max, amountRoll.applyAsInt(min, max)));
     }
 
     private static int configuredAmount(int value, int fallback, int min, int max) {
