@@ -197,6 +197,19 @@ def main() -> None:
                 f"bone_arm_{side} must use the original arm socket pivot and orientation"
             )
 
+    # Bone stumps are static pieces attached to the torso, not animated arms.
+    for side in ("left", "right"):
+        arm_group = model_groups["arm_" + side]
+        bone_group = model_groups["bone_arm_" + side]
+        if bone_group.get("origin") != arm_group.get("origin") or bone_group.get("rotation") != arm_group.get("rotation"):
+            raise SystemExit(f"bone_arm_{side} must stay at the original stationary arm socket")
+        if bone_group["uuid"] not in model_groups["torso"]["children"]:
+            raise SystemExit(f"bone_arm_{side} must inherit torso movement only")
+        for clip in model["animations"]:
+            for animator in clip.get("animators", {}).values():
+                if animator.get("name") == bone_group["name"] or animator.get("uuid") == bone_group["uuid"]:
+                    raise SystemExit(f"bone_arm_{side} must not have an independent animation track")
+
     # The shirt hem trim must not point into the transparent lower half of
     # the vanilla zombie skin; this was the source of the black rectangle.
     expected_trim_uvs = {
