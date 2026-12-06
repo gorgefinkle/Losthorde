@@ -39,7 +39,13 @@ for side in ("left", "right"):
     assert shaft["origin"] == arm["origin"] and tip["origin"] == arm["origin"]
     shaft_size = [shaft["to"][i] - shaft["from"][i] for i in range(3)]
     tip_size = [tip["to"][i] - tip["from"][i] for i in range(3)]
-    assert max(shaft_size) <= 2.5 and max(tip_size) <= 1.5, f"{side} exposed bone must remain a short, narrow stump"
+    assert shaft_size[0] <= 2.6 and shaft_size[1] <= 1.1 and shaft_size[2] <= 1.1, f"{side} exposed bone shaft must remain a short lateral stump"
+    assert tip_size[0] <= 1.1 and tip_size[1] <= 1.7 and tip_size[2] <= 1.4, f"{side} exposed bone tip must remain small"
+    torso = elements["torso"]
+    if side == "left":
+        assert shaft["from"][0] < torso["from"][0] < shaft["to"][0], "left bone shaft must cross the left torso shoulder wall"
+    else:
+        assert shaft["from"][0] < torso["to"][0] < shaft["to"][0], "right bone shaft must cross the right torso shoulder wall"
 for side in ("left","right"):
     assert groups["arm_"+side]["uuid"] in groups["torso"]["children"]
     assert groups["leg_"+side]["uuid"] in groups["root"]["children"]
