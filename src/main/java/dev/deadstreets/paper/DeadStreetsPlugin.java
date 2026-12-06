@@ -223,13 +223,14 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
 
             // Exercise the actual configured Hulk loot generator without killing the smoke-test entity.
             var salvageEntries = getConfig().getMapList("special-infected.hulk.drops.salvage");
-            int salvageWeight = 0;
-            for (var entry : salvageEntries) {
-                Object weight = entry.get("weight");
-                if (weight instanceof Number number) salvageWeight += Math.max(0, number.intValue());
+            if (salvageEntries.isEmpty()) {
+                throw new IllegalStateException("Hulk salvage table must contain practical material drops");
             }
-            if (salvageWeight != 100) {
-                throw new IllegalStateException("Hulk salvage weights must total exactly 100; got " + salvageWeight);
+            for (var entry : salvageEntries) {
+                Object chance = entry.get("chance");
+                if (!(chance instanceof Number number) || number.doubleValue() < 0.0 || number.doubleValue() > 1.0) {
+                    throw new IllegalStateException("Hulk salvage entries must have a chance from 0.0 to 1.0");
+                }
             }
             var allowedSalvage = java.util.EnumSet.of(
                     org.bukkit.Material.COAL, org.bukkit.Material.COPPER_INGOT,
@@ -237,11 +238,8 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
                     org.bukkit.Material.IRON_INGOT, org.bukkit.Material.GUNPOWDER,
                     org.bukkit.Material.REDSTONE, org.bukkit.Material.GOLD_NUGGET,
                     org.bukkit.Material.FLINT);
-            for (int roll = 0; roll < 32; roll++) {
+            for (int roll = 0; roll < 64; roll++) {
                 var loot = hulks.createLoot();
-                if (loot.size() != 3) {
-                    throw new IllegalStateException("Hulk loot must contain flesh, bones, and exactly one salvage result");
-                }
                 int flesh = 0, bones = 0, salvage = 0;
                 for (var item : loot) {
                     if (item.getType() == org.bukkit.Material.ROTTEN_FLESH) {
@@ -254,9 +252,9 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
                         throw new IllegalStateException("Unexpected Hulk loot material: " + item.getType());
                     }
                 }
-                if (flesh < 8 || flesh > 19 || bones < 1 || bones > 2 || salvage != 1) {
+                if (flesh < 8 || flesh > 19 || bones < 1 || bones > 2 || salvage > salvageEntries.size()) {
                     throw new IllegalStateException("Hulk loot outside configured quantities: flesh=" + flesh
-                            + ", bones=" + bones + ", salvage-results=" + salvage);
+                            + ", bones=" + bones + ", salvage-stacks=" + salvage);
                 }
             }
 
