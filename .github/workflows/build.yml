@@ -66,6 +66,13 @@ jobs:
                   if animation == "crawl":
                       root = next(group for group in model["groups"] if group["uuid"] == model["outliner"][0]["uuid"])
                       assert root["rotation"] == [-90, 0, 0], "Crawler's custom root geometry must be horizontal; do not rely on vanilla swimming pose"
+                      damage = next((a for a in model["animations"] if a["name"] == "damage"), None)
+                      assert damage is not None and damage["loop"] == "once" and abs(damage["length"] - 0.48) < 1e-5, "Crawler must include the 0.48-second one-shot damage flinch"
+                      damage_tracks = {v["name"]: v for v in damage["animators"].values()}
+                      assert {"root", "head", "torso", "arm_left", "arm_right", "leg_left", "leg_right"}.issubset(damage_tracks), "Crawler damage flinch must articulate the full body"
+                      for bone_name in ("head", "torso", "arm_left", "arm_right"):
+                          times = sorted(float(k["time"]) for k in damage_tracks[bone_name]["keyframes"])
+                          assert times[0] == 0.0 and abs(times[-1] - damage["length"]) < 1e-5 and len(times) >= 5, f"Crawler damage/{bone_name} must cover the full hit reaction"
                   root = next(group for group in model["groups"] if group["uuid"] == model["outliner"][0]["uuid"])
                   group_by_name = {g["name"]: g for g in model["groups"]}
                   for side in ("left", "right"):
@@ -591,6 +598,7 @@ jobs:
           fi
           grep -F 'BetterModel Hulk attack animation API smoke test passed' logs/latest.log
           grep -F 'BetterModel Crawler attack animation API smoke test passed' logs/latest.log
+          grep -F 'BetterModel Crawler damage animation API smoke test passed' logs/latest.log
           grep -F 'BetterModel integrated pack smoke test passed' logs/latest.log
           grep -F 'internal-placeholder-images-audited=4, matching-placeholder-pngs=0' logs/latest.log
           python3 - <<'PY'
