@@ -290,17 +290,17 @@ def main() -> None:
             # end-on cameras make a connected shaft look like a floating nub.
             is_arm = missing_group.startswith("arm_")
             if view_kind == "front":
-                camera = ([side * 24.0, 18.0, -50.0] if is_arm
+                camera = ([side * 18.0, 22.0, -52.0] if is_arm
                           else [side * 48.0, 18.0, -20.0])
             elif view_kind == "rear":
-                camera = ([side * 24.0, 18.0, 50.0] if is_arm
+                camera = ([side * 18.0, 22.0, 52.0] if is_arm
                           else [side * 48.0, 18.0, 20.0])
             elif view_kind == "side":
-                camera = ([0.0, 64.0, 0.0] if is_arm
+                camera = ([0.0, 22.0, -65.0] if is_arm
                           else [side * 60.0, 18.0, 0.0])
             else:
                 camera = (
-                    [target[0] + side * 8.0, target[1] + 10.0, target[2] + 30.0]
+                    [target[0] + side * 10.0, target[1] + 8.0, target[2] - 28.0]
                     if is_arm else
                     [target[0] + side * 28.0, target[1] + 10.0, target[2] + 18.0]
                 )
