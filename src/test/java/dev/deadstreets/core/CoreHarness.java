@@ -11,9 +11,11 @@ public final class CoreHarness {
     private static void check(boolean yes, String what) { if(!yes) throw new AssertionError(what); assertions++; }
     public static void main(String[] args) {
         var betterModelIds = BetterModelPartIdentity.expectedItemIds();
-        check(betterModelIds.size()==18, "eighteen stable BetterModel item IDs");
-        check(BetterModelPartIdentity.itemIdFromPath("assets/bettermodel/items/c/deadstreets_crawler_shoe_left.json")
-                .equals("deadstreets_crawler_shoe_left"), "resolve a generated item path with an obfuscated model filename");
+        check(betterModelIds.size()==16, "sixteen stable BetterModel item IDs after removing the Crawler feet");
+        check(BetterModelPartIdentity.itemIdFromPath("assets/bettermodel/items/c/deadstreets_crawler_shoe_left.json")==null,
+                "Crawler does not export separate foot parts");
+        check(BetterModelPartIdentity.itemIdFromPath("assets/bettermodel/items/c/deadstreets_hulk_shoe_left.json")
+                .equals("deadstreets_hulk_shoe_left"), "Hulk retains its separate foot part identity");
         check(BetterModelPartIdentity.itemIdFromPath("assets/bettermodel/items/abc/a.json")==null,
                 "fully obfuscated item filename falls back to geometry matching");
         check(BetterModelPartIdentity.partName("deadstreets_hulk_shirt_trim").equals("shirt_trim"),
