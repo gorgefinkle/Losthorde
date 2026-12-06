@@ -27,7 +27,10 @@ def set_camera(renderer: CrawlerRenderer, camera: list[float], target: list[floa
     renderer.camera = camera
     renderer.target = target
     forward = norm(vec_sub(target, camera))
-    renderer.right = norm(cross([0.0, 1.0, 0.0], forward))
+    up_hint = [0.0, 1.0, 0.0]
+    if abs(forward[1]) > 0.96:
+        up_hint = [0.0, 0.0, 1.0]
+    renderer.right = norm(cross(up_hint, forward))
     renderer.up = norm(cross(forward, renderer.right))
     renderer.forward = forward
 
@@ -203,8 +206,8 @@ def main() -> None:
     output_dir = Path(args.output_dir)
     manifest = []
     variants = (
-        ("arm_left", "bone_arm_left", [-4.5, 22.0, 0.0], -1.0),
-        ("arm_right", "bone_arm_right", [4.5, 22.0, 0.0], 1.0),
+        ("arm_left", "bone_arm_left", [-4.8, 22.0, 0.0], -1.0),
+        ("arm_right", "bone_arm_right", [4.8, 22.0, 0.0], 1.0),
         ("leg_left", "bone_leg_left", [-2.0, 12.5, 0.0], -1.0),
         ("leg_right", "bone_leg_right", [2.0, 12.5, 0.0], 1.0),
     )
@@ -220,20 +223,25 @@ def main() -> None:
         for view_name, view_kind in views:
             closeup = view_kind == "closeup"
             target = world_pivot if closeup else [0.0, 14.0, 0.0]
-            # Keep the missing limb on the camera-facing side. The mirrored
-            # variants need mirrored cameras or the torso occludes the stump.
+            # The arm shafts now project laterally out of the shoulder.
+            # Use cameras across the body to show their full exposed length;
+            # end-on cameras make a connected shaft look like a floating nub.
+            is_arm = missing_group.startswith("arm_")
             if view_kind == "front":
-                camera = [side * 48.0, 18.0, -20.0]
+                camera = ([side * 24.0, 18.0, -50.0] if is_arm
+                          else [side * 48.0, 18.0, -20.0])
             elif view_kind == "rear":
-                camera = [side * 48.0, 18.0, 20.0]
+                camera = ([side * 24.0, 18.0, 50.0] if is_arm
+                          else [side * 48.0, 18.0, 20.0])
             elif view_kind == "side":
-                camera = [side * 60.0, 18.0, 0.0]
+                camera = ([0.0, 64.0, 0.0] if is_arm
+                          else [side * 60.0, 18.0, 0.0])
             else:
-                camera = [
-                    target[0] + side * 28.0,
-                    target[1] + 10.0,
-                    target[2] + 18.0,
-                ]
+                camera = (
+                    [target[0] + side * 8.0, target[1] + 10.0, target[2] + 30.0]
+                    if is_arm else
+                    [target[0] + side * 28.0, target[1] + 10.0, target[2] + 18.0]
+                )
 
             renderer = CrawlerRenderer(model, texture)
             set_camera(renderer, camera, target)
