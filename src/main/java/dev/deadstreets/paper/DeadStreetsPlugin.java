@@ -142,6 +142,34 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
         if (identities != null) identities.stop();
         if (models != null) models.detachAll();
     }
+    void runHulkActionSmokeTest() {
+        if (Bukkit.getWorlds().isEmpty() || hulks == null || models == null) {
+            throw new IllegalStateException("Cannot smoke-test Hulk animations without a loaded world and managers");
+        }
+        var world = Bukkit.getWorlds().getFirst();
+        var at = world.getSpawnLocation().clone().add(16, 1, 16);
+        Zombie testHulk = world.spawn(at, Zombie.class, zombie -> {
+            zombie.setAI(false);
+            zombie.setSilent(true);
+            zombie.setPersistent(false);
+            zombie.setRemoveWhenFarAway(true);
+        });
+        try {
+            hulks.prepareTest(testHulk);
+            if (!models.assetsLoaded()) {
+                throw new IllegalStateException("BetterModel did not register the Hulk model before the animation smoke test");
+            }
+            if (!models.playOneShot(testHulk, "attack")) {
+                throw new IllegalStateException("BetterModel rejected the Hulk attack one-shot animation");
+            }
+            getLogger().info("BetterModel Hulk attack animation API smoke test passed.");
+        } finally {
+            Bukkit.getScheduler().runTaskLater(this, () -> {
+                if (testHulk.isValid()) testHulk.remove();
+            }, 30L);
+        }
+    }
+
     private void runNativeInfectedSmokeTest() {
         if (Bukkit.getWorlds().isEmpty()) throw new IllegalStateException("No loaded world for native infected smoke test");
         var world = Bukkit.getWorlds().getFirst();
