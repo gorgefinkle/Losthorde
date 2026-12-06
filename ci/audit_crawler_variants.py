@@ -19,6 +19,27 @@ for name, parent in parents.items():
     x = tiles[name]
     assert shaft["faces"]["north"]["uv"] == [x,0,x+2,4]
     assert tip["faces"]["north"]["uv"] == [x+4,4,x+6,6]
+# The arm bone is a rigid replacement spur: it shares the original arm
+# socket exactly, follows only the torso parent, and has no animator of its own.
+all_bone_uuids = {groups[name]["uuid"] for name in (
+    "bone_arm_left", "bone_arm_right", "bone_leg_left", "bone_leg_right"
+)}
+for side in ("left", "right"):
+    arm = groups["arm_" + side]
+    bone = groups["bone_arm_" + side]
+    assert bone["origin"] == arm["origin"], f"{side} shoulder bone must stay at the original arm socket"
+    assert bone["rotation"] == arm["rotation"], f"{side} shoulder bone must keep the original arm orientation"
+    assert bone["uuid"] in groups["torso"]["children"], f"{side} shoulder bone must inherit torso motion only"
+    for animation in model.get("animations", []):
+        for animator in animation.get("animators", {}).values():
+            assert animator.get("name") != bone["name"], f"{side} shoulder bone must not have independent animation"
+            assert animator.get("uuid") != bone["uuid"], f"{side} shoulder bone must not have independent animation"
+    shaft = elements["bone_arm_" + side]
+    tip = elements["bone_tip_arm_" + side]
+    assert shaft["origin"] == arm["origin"] and tip["origin"] == arm["origin"]
+    shaft_size = [shaft["to"][i] - shaft["from"][i] for i in range(3)]
+    tip_size = [tip["to"][i] - tip["from"][i] for i in range(3)]
+    assert max(shaft_size) <= 2.5 and max(tip_size) <= 1.5, f"{side} exposed bone must remain a short, narrow stump"
 for side in ("left","right"):
     assert groups["arm_"+side]["uuid"] in groups["torso"]["children"]
     assert groups["leg_"+side]["uuid"] in groups["root"]["children"]
