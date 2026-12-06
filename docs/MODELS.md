@@ -12,7 +12,7 @@ Dead Streets uses BetterModel for custom Crawler and Hulk geometry/animation. Bo
 - R39's stable BetterModel item identities make those UV offsets unnecessary. Part identity is carried by the item names instead of subtly shifting the skin mapping.
 - The walking cycle uses a contralateral gait: each arm swings opposite the leg on the same side, with mirrored left/right keyframes and a 14-degree arm-swing limit.
 - The attack clip raises both arms overhead together and drives them down in a coordinated forward slam.
-- The death clip rotates the complete rig backward around a root pivot at ankle/floor height, then settles the model flat on its back.
+- The death clip rotates the complete rig backward around its natural center and animates the root downward to settle the model flat on its back without clipping the floor.
 - Both shoe underside faces use the dark gray sole strip at UV [4, 30, 8, 32], not the blue/purple trouser texture.
 - Head, both arm assemblies, and shirt trim are children of the torso bone. The arm and shoulder-cap inner edges overlap the chest slightly, and the arm pivots sit near the shoulder joint rather than the middle of the upper arm.
 - The Hulk exposes seven named clips: `idle` and `walk` loop; `spawn`, `attack`, `damage`, `jump`, and `death` play once. BetterModel's standard tracker events drive idle/walk/spawn/hurt/jump/death; Dead Streets triggers `attack` when a Hulk melee hit lands.
