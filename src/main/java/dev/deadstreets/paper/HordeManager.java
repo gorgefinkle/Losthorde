@@ -118,6 +118,9 @@ final class HordeManager {
     }
     HordeState spawnManual(World world, double playerX, double playerZ, int size, Temperament temperament) {
         if(!enabled()) throw new IllegalStateException("Hordes are disabled in config.yml");
+        if(plugin.evilEye() != null && plugin.evilEye().active()) {
+            throw new IllegalStateException("The Evil Eye is suppressing new horde formation.");
+        }
         if(size<1 || size>500) throw new IllegalArgumentException("Population must be 1–500");
         long now=System.currentTimeMillis();
         for(int attempt=0;attempt<40;attempt++) {
