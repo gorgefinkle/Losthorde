@@ -109,6 +109,11 @@ final class BloodMoonManager {
                 && world.getFullTime() < state.endsAtWorldTime;
     }
 
+    boolean hasPendingSkip(World world) {
+        WorldEvent state = worlds.get(world.getUID());
+        return state != null && state.skippedDay >= Math.floorDiv(world.getFullTime(), TICKS_PER_DAY);
+    }
+
     String status() {
         int active = 0;
         int waves = 0;
