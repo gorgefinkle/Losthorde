@@ -1,8 +1,8 @@
-# Infected rendering (R45)
+# Infected rendering (R46)
 
 Dead Streets uses BetterModel for custom Crawler and Hulk geometry/animation. Both remain textured with the bundled official Minecraft 26.2 adult zombie skin, addressed through the dedicated Dead Streets atlas sprite. The resource pack remains a source in the single ResourcePackManager merge together with QualityArmory and MTVehicles.
 
-## R45 anatomy, animation and limb symmetry corrections
+## R46 anatomy, animation and limb symmetry corrections
 
 - Crawler and Hulk left-side arms, hands, forearms, fists, legs, and boots are rebuilt by mirroring the matching right-side geometry. Paired dimensions, pivots, and face layouts are exact matches.
 - Hulk's head is tucked into a forward hunch; the chest is broader than the abdomen, the forearms and fists are heavier, and the legs are shorter and thicker.
@@ -19,7 +19,7 @@ Dead Streets uses BetterModel for custom Crawler and Hulk geometry/animation. Bo
 - The final death pose remains on the back; the animation includes a brief torso compression and secondary head/arm follow-through instead of ending at the instant the body hits the ground.
 - Crawler foot bones remain children of their corresponding animated leg bones; Hulk feet continue to inherit their leg motion.
 
-The build verifies mirrored bounds, mirrored pivots, identical UVs on all six faces, and matching texture indices for every paired limb. A dedicated death-clip audit samples the animated cuboid corners through the full 1.8-second sequence, checking the balance-loss delay, accelerating fall, foot-to-torso contact transfer, bounded impact rebound, and floor-safe settle. These data checks do not prove a successful real-client render; an in-game Minecraft client check remains necessary.
+The R46 animation resamples every death-bone rotation and root-support position onto BetterModel's 50ms Minecraft tick grid (37 samples across 1.8 seconds); no sub-tick root keys or scale channels are emitted. The static Hulk element bounds, pivots, per-face UV rectangles, and texture reference are preserved exactly from R44. The build verifies mirrored bounds, mirrored pivots, identical UVs on all six faces, matching texture indices for every paired limb, and tick-aligned death data. A dedicated death-clip audit samples animated cuboid corners through the full sequence, checking the balance-loss delay, accelerating fall, foot-to-torso contact transfer, bounded impact rebound, and floor-safe settle. These data checks do not prove a successful real-client render; an in-game Minecraft client check remains necessary.
 
 ## Infected models
 
