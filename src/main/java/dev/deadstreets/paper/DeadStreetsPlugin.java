@@ -64,6 +64,7 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
     private SpawnerManager spawners;
     private PopulationManager population;
     private HordeManager hordes;
+    private final java.util.Map<java.util.UUID, Long> hulkAttackCooldowns = new java.util.HashMap<>();
     private BloodMoonManager bloodMoon;
     private WalkerBudget walkerBudget;
     private HulkManager hulks;
@@ -336,12 +337,24 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
     }
     @EventHandler public void onZombieDeath(EntityDeathEvent event) {
         if(event.getEntity() instanceof Zombie zombie) {
+            hulkAttackCooldowns.remove(zombie.getUniqueId());
             if (models != null) models.forgetEntity(zombie);
             scragglers.onZombieDeath(zombie);
             hordes.onZombieDeath(zombie);
             walkerBudget.onDeath(zombie);
             if (poppers != null) poppers.onDeath(zombie);
         }
+    }
+
+    @EventHandler(priority=EventPriority.MONITOR, ignoreCancelled=true)
+    public void onHulkMeleeHit(EntityDamageByEntityEvent event) {
+        if (!(event.getDamager() instanceof Zombie zombie) || hulks == null || !hulks.isHulk(zombie)) return;
+        if (event.getFinalDamage() <= 0.0 || models == null) return;
+        long now = System.currentTimeMillis();
+        Long previous = hulkAttackCooldowns.get(zombie.getUniqueId());
+        if (previous != null && now - previous < 600L) return;
+        hulkAttackCooldowns.put(zombie.getUniqueId(), now);
+        models.playOneShot(zombie, "attack");
     }
 
     @EventHandler public void onResourcePackStatus(PlayerResourcePackStatusEvent event) {
