@@ -34,6 +34,13 @@ jobs:
             --model src/main/resources/bettermodel/models/deadstreets_crawler.bbmodel \
             --texture src/main/resources/bettermodel/zombie_base.png \
             --output-dir preview/crawler
+      - name: Upload Crawler animation GIF previews
+        uses: actions/upload-artifact@v4
+        with:
+          name: DeadStreets-R49-Crawler-GIFs
+          path: preview/crawler/Crawler_*.gif
+          if-no-files-found: error
+          retention-days: 30
       - name: Verify optional BetterModel integration and packaged Blockbench assets
         run: |
           python3 - <<'PY'
@@ -493,7 +500,7 @@ jobs:
           assert "matchingUvSignature(model, expectedUv)" in pack_hook, "Fully-obfuscated item names must retain the UV-signature fallback"
           assert "expectedUvByItemId()" in pack_hook and "hasUvSignature(model, expectedSignature)" in pack_hook, "Named part identities must retain their expected Blockbench UV validation"
           assert "Expected 9 unique Dead Streets zombie UV signatures" not in pack_hook and "matchedUvCounts" not in pack_hook, "Identical mirrored limb textures must not be rejected for sharing UV layouts"
-          assert '"deadstreets_crawler"' in identity and '"deadstreets_hulk"' in identity and '"shoe_left"' in identity and '"PARTS_BY_MODEL"' in identity, "Stable item identity policy must keep the Crawler leg-only while retaining Hulk shoe identities"
+          assert '"deadstreets_crawler"' in identity and '"deadstreets_hulk"' in identity and '"shoe_left"' in identity and "PARTS_BY_MODEL" in identity, "Stable item identity policy must keep the Crawler leg-only while retaining Hulk shoe identities"
           assert "dev/deadstreets/core/BetterModelPartIdentity.class" in names, "Stable BetterModel part identity helper missing from the plugin JAR"
           assert 'path.contains("deadstreets_")' not in pack_hook and 'itemPath.contains("deadstreets_")' not in pack_hook, "Do not use fuzzy path substring matching for model identity"
           print("Packaging check passed: optional BetterModel integration, forward-reaching horizontal Crawler, broad brute Hulk model with leg-linked feet, official vanilla 26.2 base skin embedded and namespaced, UV-matched item-atlas sprite, both model assets and targeted identity display are present.")
@@ -689,12 +696,5 @@ jobs:
         with:
           name: DeadStreets-R41-test-build
           path: dist/DeadStreets-R41-delivery.zip
-          if-no-files-found: error
-          retention-days: 30
-      - name: Upload Crawler animation GIF previews
-        uses: actions/upload-artifact@v4
-        with:
-          name: DeadStreets-R49-Crawler-GIFs
-          path: preview/crawler/Crawler_*.gif
           if-no-files-found: error
           retention-days: 30
