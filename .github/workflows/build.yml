@@ -313,7 +313,7 @@ jobs:
                       "arm_left": [44, 24, 48, 28] if animation == "walk" else [36, 52, 40, 64],
                       "leg_right": [4, 20, 8, 32],
                       "leg_left": [4, 20, 8, 32],
-                      "shirt_trim": [20, 36, 28, 39],
+                      "shirt_trim": [20, 30, 28, 32],
                   }
                   if animation == "walk":
                       expected_uvs.update({
