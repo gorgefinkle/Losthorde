@@ -524,7 +524,8 @@ jobs:
           assert 'ZOMBIE_TEXTURE_PACK_PATH = "assets/deadstreets/textures/entity/zombie_base.png"' in pack_hook, "Bundled vanilla base-skin path is missing"
           assert 'plugin.getResource(ZOMBIE_TEXTURE_PLUGIN_RESOURCE)' in pack_hook, "Pack hook must load the skin packaged in the plugin JAR"
           assert 'byte[] crawlerCompatibleZombieTexture = withCrawlerLeftArmUvIsland(vanillaZombieTexture)' in pack_hook, "Crawler's distinct left-arm UV island is not generated"
-          assert 'drawCrawlerBoneAtlas(image)' in pack_hook and 'bone_arm_left' in identity, "Crawler exposed bone UV atlas and model parts must be included"
+          identity_source = open("src/main/java/dev/deadstreets/core/BetterModelPartIdentity.java", encoding="utf-8").read()
+          assert 'drawCrawlerBoneAtlas(image)' in pack_hook and '"bone_arm_left"' in identity_source, "Crawler exposed bone UV atlas and model parts must be included"
           assert 'addAsset(assets, ZOMBIE_TEXTURE_PACK_PATH, crawlerCompatibleZombieTexture)' in pack_hook, "Crawler-compatible zombie skin is not injected into BetterModel's generated pack"
           assert 'image.getRGB(40 + x, 20 + y)' in pack_hook and 'image.setRGB(32 + x, 52 + y' in pack_hook, "Unique left-arm UV island must contain copied vanilla arm pixels"
           assert 'Crawler left-arm UV island contains transparent pixels' in pack_hook, "Pack hook must reject a blank left-arm texture island"
