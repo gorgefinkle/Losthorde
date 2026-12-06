@@ -8,6 +8,10 @@ import com.google.gson.JsonParser;
 import org.bukkit.plugin.Plugin;
 
 import java.io.IOException;
+import javax.imageio.ImageIO;
+import java.io.ByteArrayOutputStream;
+import java.io.ByteArrayInputStream;
+import java.awt.image.BufferedImage;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.lang.reflect.Method;
@@ -96,6 +100,7 @@ final class BetterModelPackHook {
             Map<String, String> expectedUvByItemId = expectedUvByItemId();
             Set<String> expectedUv = new HashSet<>(expectedUvByItemId.values());
             byte[] vanillaZombieTexture = readVanillaZombieBaseTexture();
+            byte[] crawlerCompatibleZombieTexture = withCrawlerLeftArmUvIsland(vanillaZombieTexture);
             try (ZipFile zip = new ZipFile(generated.toFile())) {
                 Map<String, byte[]> files = new java.util.HashMap<>();
                 var entries = zip.entries();
@@ -186,8 +191,8 @@ final class BetterModelPackHook {
                 // Keep the fixed adult vanilla zombie skin in our own namespace so it
                 // does not override or depend on the client's minecraft: zombie texture.
                 // BetterModel renders these parts as ItemDisplays, so register it in items.json.
-                files.put(ZOMBIE_TEXTURE_PACK_PATH, vanillaZombieTexture);
-                addAsset(assets, ZOMBIE_TEXTURE_PACK_PATH, vanillaZombieTexture);
+                files.put(ZOMBIE_TEXTURE_PACK_PATH, crawlerCompatibleZombieTexture);
+                addAsset(assets, ZOMBIE_TEXTURE_PACK_PATH, crawlerCompatibleZombieTexture);
 
                 // The Evil Eye is a separate item model and texture in our namespace.
                 // Inject it into BetterModel's source pack so it participates in the
@@ -284,6 +289,39 @@ final class BetterModelPackHook {
                 throw new IOException("Bundled vanilla zombie base skin must be a valid 64x64 PNG: " + ZOMBIE_TEXTURE_PLUGIN_RESOURCE);
             return bytes;
         }
+    }
+
+    /**
+     * The vanilla zombie layout uses one shared right-arm atlas island for both arms.
+     * Crawler limbs have separate UV islands, so copy those exact skin pixels into
+     * the unused left-arm region rather than stretching or reusing the same UVs.
+     */
+    private static byte[] withCrawlerLeftArmUvIsland(byte[] officialSkin) throws IOException {
+        BufferedImage image = ImageIO.read(new ByteArrayInputStream(officialSkin));
+        if (image == null || image.getWidth() != 64 || image.getHeight() != 64)
+            throw new IOException("Cannot build the Crawler left-arm UV island from a non-64x64 zombie skin.");
+        // Side faces: source [40,20]-[56,32] -> unique left-arm island [32,52]-[48,64].
+        for (int y = 0; y < 12; y++) {
+            for (int x = 0; x < 16; x++) {
+                image.setRGB(32 + x, 52 + y, image.getRGB(40 + x, 20 + y));
+            }
+        }
+        // Top and bottom end caps are also copied to unique locations.
+        for (int y = 0; y < 4; y++) {
+            for (int x = 0; x < 4; x++) {
+                image.setRGB(36 + x, 48 + y, image.getRGB(44 + x, 16 + y));
+                image.setRGB(40 + x, 48 + y, image.getRGB(48 + x, 16 + y));
+            }
+        }
+        for (int y = 52; y < 64; y++) {
+            for (int x = 32; x < 48; x++) {
+                if (((image.getRGB(x, y) >>> 24) & 0xff) == 0)
+                    throw new IOException("Crawler left-arm UV island contains transparent pixels at " + x + "," + y);
+            }
+        }
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        if (!ImageIO.write(image, "png", output)) throw new IOException("PNG writer unavailable for Crawler UV island.");
+        return output.toByteArray();
     }
 
     private static boolean isPng64x64(byte[] bytes) {
@@ -504,9 +542,9 @@ final class BetterModelPackHook {
             if (baseSkinEntry == null) throw new IOException("BetterModel pack is missing the bundled vanilla zombie base skin: " + ZOMBIE_TEXTURE_PACK_PATH);
             byte[] actualBaseSkin;
             try (var in = zip.getInputStream(baseSkinEntry)) { actualBaseSkin = in.readAllBytes(); }
-            byte[] expectedBaseSkin = readVanillaZombieBaseTexture();
+            byte[] expectedBaseSkin = withCrawlerLeftArmUvIsland(readVanillaZombieBaseTexture());
             if (!Arrays.equals(actualBaseSkin, expectedBaseSkin) || !isPng64x64(actualBaseSkin))
-                throw new IOException("BetterModel pack's vanilla zombie base skin does not match the official 26.2 texture embedded in the plugin JAR.");
+                throw new IOException("BetterModel pack's zombie base skin is missing the dedicated, populated left-arm UV island derived from the official 26.2 texture.");
 
             JsonObject eyeItemDefinition = readJsonEntry(zip, EVIL_EYE_ITEM_DEFINITION_PATH);
             JsonObject eyeModel = readJsonEntry(zip, EVIL_EYE_MODEL_PATH);
