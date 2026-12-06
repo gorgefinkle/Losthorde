@@ -155,9 +155,11 @@ final class BetterModelBridge {
             } catch (ReflectiveOperationException ignored) {
                 // Older BetterModel API builds may not expose entity scaling.
             }
-            try { tracker.getClass().getMethod("animate", String.class).invoke(tracker, animation); }
-            catch (ReflectiveOperationException missingAnimation) {
-                plugin.getLogger().warning("BetterModel asset '" + modelName + "' loaded but animation '" + animation + "' could not be started.");
+            if (animation != null && !animation.isBlank()) {
+                try { tracker.getClass().getMethod("animate", String.class).invoke(tracker, animation); }
+                catch (ReflectiveOperationException missingAnimation) {
+                    plugin.getLogger().warning("BetterModel asset '" + modelName + "' loaded but animation '" + animation + "' could not be started.");
+                }
             }
             trackers.put(zombie.getUniqueId(), tracker);
             // BetterModel's own EntityHideOption hides the vanilla body. Do not call
@@ -180,6 +182,33 @@ final class BetterModelBridge {
             return false;
         } catch (ReflectiveOperationException failure) {
             plugin.getLogger().warning("BetterModel attachment failed for " + zombie.getUniqueId() + ": " + failure.getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * Starts a short one-shot animation on an already attached entity model.
+     * Priority 0 deliberately matches BetterModel's built-in idle/walk/damage/jump/death
+     * animations; its PriorityMap gives the newest equal-priority action precedence.
+     */
+    boolean playOneShot(Zombie zombie, String animation) {
+        Object tracker = trackers.get(zombie.getUniqueId());
+        if (tracker == null) return false;
+        try {
+            Class<?> modifierClass = Class.forName("kr.toxicity.model.api.animation.AnimationModifier");
+            Class<?> iteratorClass = Class.forName("kr.toxicity.model.api.animation.AnimationIterator$Type");
+            @SuppressWarnings({"rawtypes", "unchecked"})
+            Object playOnce = Enum.valueOf((Class<? extends Enum>) iteratorClass.asSubclass(Enum.class), "PLAY_ONCE");
+            Object builder = modifierClass.getMethod("builder").invoke(null);
+            builder.getClass().getMethod("type", iteratorClass).invoke(builder, playOnce);
+            builder.getClass().getMethod("priority", int.class).invoke(builder, 0);
+            builder.getClass().getMethod("start", int.class).invoke(builder, 2);
+            builder.getClass().getMethod("end", int.class).invoke(builder, 2);
+            Object modifier = builder.getClass().getMethod("build").invoke(builder);
+            Method animate = tracker.getClass().getMethod("animate", String.class, modifierClass);
+            return Boolean.TRUE.equals(animate.invoke(tracker, animation, modifier));
+        } catch (ReflectiveOperationException | RuntimeException failure) {
+            plugin.getLogger().warning("Could not play Hulk animation '" + animation + "': " + failure.getMessage());
             return false;
         }
     }
