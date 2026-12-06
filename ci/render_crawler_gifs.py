@@ -4,7 +4,7 @@ import argparse
 import json
 import math
 from pathlib import Path
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageChops
 
 
 def vec_add(a, b):
@@ -305,9 +305,13 @@ class CrawlerRenderer:
             canvas.size, Image.Transform.PERSPECTIVE, coeff,
             resample=Image.Resampling.NEAREST
         )
-        mask = Image.new("L", canvas.size, 0)
-        ImageDraw.Draw(mask).polygon(destination, fill=255)
-        canvas.paste(warped, (0,0), mask)
+        polygon_mask = Image.new("L", canvas.size, 0)
+        ImageDraw.Draw(polygon_mask).polygon(destination, fill=255)
+        # Texture transparency is part of the material, not black paint.
+        # Combine the projected polygon with the warped PNG alpha channel;
+        # otherwise transparent zombie-skin UV islands become black boxes.
+        mask = ImageChops.multiply(polygon_mask, warped.getchannel("A"))
+        canvas.paste(warped.convert("RGB"), (0,0), mask)
 
     def frame(self, faces, scale, centre_x, min_y, floor_y):
         canvas = Image.new("RGB", (420, 260), (232, 235, 231))
