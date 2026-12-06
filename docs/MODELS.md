@@ -10,8 +10,10 @@ Dead Streets uses BetterModel for custom Crawler and Hulk geometry/animation. Bo
 - Hulk model bounds were fitted against the heavy-walk animation at its maximum vertical extent; at the configured 1.53846 scale the animated visual height is three blocks.
 - Each left/right pair now uses identical per-face UV coordinates and the same texture source. The former 0.25-pixel left-side UV offsets have been removed; they were only a workaround for the old UV-based pack-part identity matcher.
 - R39's stable BetterModel item identities make those UV offsets unnecessary. Part identity is carried by the item names instead of subtly shifting the skin mapping.
-- The heavy-walk cycle uses a contralateral gait: each arm swings opposite the leg on the same side, with mirrored left/right keyframes and a 14-degree arm-swing limit. Geometry and texture symmetry do not mean both limbs should animate in lockstep.
-- R41/R42 currently author one Hulk clip, `heavy_walk`; separate idle and attack clips are not yet present. The manager currently attaches `heavy_walk` when the Hulk is prepared.
+- The walking cycle uses a contralateral gait: each arm swings opposite the leg on the same side, with mirrored left/right keyframes and a 14-degree arm-swing limit.
+- Head, both arm assemblies, and shirt trim are children of the torso bone. The arm and shoulder-cap inner edges overlap the chest slightly, and the arm pivots sit near the shoulder joint rather than the middle of the upper arm.
+- The Hulk exposes seven named clips: `idle` and `walk` loop; `spawn`, `attack`, `damage`, `jump`, and `death` play once. BetterModel's standard tracker events drive idle/walk/spawn/hurt/jump/death; Dead Streets triggers `attack` when a Hulk melee hit lands.
+- The death clip was kept as a controlled forward collapse rather than an extreme fold that lifts a boot.
 - Crawler foot bones remain children of their corresponding animated leg bones; Hulk feet continue to inherit their leg motion.
 
 The build verifies mirrored bounds, mirrored pivots, identical UVs on all six faces, and matching texture indices for every paired limb. These data checks do not prove a successful real-client render; an in-game Minecraft client check remains necessary.
