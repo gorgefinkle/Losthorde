@@ -338,6 +338,7 @@ def main():
         ("crawl", "Crawler_Crawl_Corrected.gif", 20, 0),
         ("attack", "Crawler_Attack_Corrected.gif", 22, 4),
         ("damage", "Crawler_Damage_Corrected.gif", 12, 10),
+        ("death", "Crawler_Death_Corrected.gif", 30, 10),
     ):
         animation = next((a for a in model["animations"] if a["name"] == animation_name), None)
         if not animation:

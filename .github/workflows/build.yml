@@ -26,7 +26,9 @@ jobs:
         run: bash ci/extract_vanilla_zombie_texture.sh
       - name: Build Paper plugin
         run: mvn -B -ntp -DskipTests package
-      - name: Render upright Crawler crawl, attack and damage GIFs from Blockbench
+      - name: Audit Crawler neck attachment and full death animation
+        run: python3 ci/audit_crawler_animations.py src/main/resources/bettermodel/models/deadstreets_crawler.bbmodel
+      - name: Render upright Crawler crawl, attack, damage and death GIFs from Blockbench
         run: |
           python3 -m venv .preview-venv
           .preview-venv/bin/python -m pip install --quiet --no-cache-dir Pillow
@@ -640,7 +642,7 @@ jobs:
           SERVER_PID=$!
           READY=0
           for attempt in $(seq 1 300); do
-            if grep -Fq 'BetterModel integrated pack smoke test passed' logs/latest.log 2>/dev/null && grep -Fq 'BetterModel Crawler damage animation API smoke test passed' logs/latest.log 2>/dev/null; then READY=1; break; fi
+            if grep -Fq 'BetterModel integrated pack smoke test passed' logs/latest.log 2>/dev/null && grep -Fq 'BetterModel Crawler damage animation API smoke test passed' logs/latest.log 2>/dev/null && grep -Fq 'BetterModel Crawler death animation API smoke test passed' logs/latest.log 2>/dev/null; then READY=1; break; fi
             if grep -Eq 'Error occurred while enabling DeadStreets|NoClassDefFoundError|NoSuchMethodError|BetterModel did not import both|BetterModel pack injection failed|BetterModel integrated pack audit failed|Expected 16 Dead Streets item/model parts|Expected all 16 named Dead Streets body parts' logs/latest.log 2>/dev/null; then break; fi
             if ! kill -0 "$SERVER_PID" 2>/dev/null; then break; fi
             sleep 1
@@ -655,6 +657,7 @@ jobs:
           grep -F 'BetterModel Hulk attack animation API smoke test passed' logs/latest.log
           grep -F 'BetterModel Crawler attack animation API smoke test passed' logs/latest.log
           grep -F 'BetterModel Crawler damage animation API smoke test passed' logs/latest.log
+          grep -F 'BetterModel Crawler death animation API smoke test passed' logs/latest.log
           grep -F 'BetterModel integrated pack smoke test passed' logs/latest.log
           grep -F 'internal-placeholder-images-audited=4, matching-placeholder-pngs=0' logs/latest.log
           python3 - <<'PY'

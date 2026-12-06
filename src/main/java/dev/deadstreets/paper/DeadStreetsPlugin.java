@@ -149,6 +149,7 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
         if (scragglers != null) scragglers.stop();
         if (walkerBudget != null) walkerBudget.stop();
         if (identities != null) identities.stop();
+        if (crawlers != null) crawlers.shutdown();
         if (models != null) models.detachAll();
     }
     void runHulkActionSmokeTest() {
@@ -209,10 +210,21 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
                 }
                 getLogger().info("BetterModel Crawler damage animation API smoke test passed.");
             }, 6L);
+            Bukkit.getScheduler().runTaskLater(this, () -> {
+                if (!testCrawler.isValid()) {
+                    throw new IllegalStateException("Crawler disappeared before its death animation smoke test");
+                }
+                testCrawler.setHealth(1.0);
+                testCrawler.damage(2.0);
+                if (!testCrawler.isValid() || testCrawler.isDead()) {
+                    throw new IllegalStateException("Crawler was removed before its death animation could play");
+                }
+                getLogger().info("BetterModel Crawler death animation API smoke test passed.");
+            }, 24L);
         } finally {
             Bukkit.getScheduler().runTaskLater(this, () -> {
                 if (testCrawler.isValid()) testCrawler.remove();
-            }, 30L);
+            }, 70L);
         }
     }
 

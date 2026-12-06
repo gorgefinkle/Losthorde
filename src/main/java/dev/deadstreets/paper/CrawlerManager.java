@@ -16,9 +16,13 @@ import org.bukkit.entity.Zombie;
 import org.bukkit.persistence.PersistentDataType;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.util.Vector;
 
 /** Native Zombie gameplay with an optional horizontal, animated BetterModel visual. */
 final class CrawlerManager implements Listener {
@@ -26,6 +30,8 @@ final class CrawlerManager implements Listener {
     private final NamespacedKey crawlerKey;
     private final Map<UUID, Long> attackCooldowns = new HashMap<>();
     private final Map<UUID, Long> damageCooldowns = new HashMap<>();
+    private final Set<UUID> dying = new HashSet<>();
+    private final Map<UUID, BukkitTask> deathFinalizers = new HashMap<>();
 
     CrawlerManager(DeadStreetsPlugin plugin) {
         this.plugin = plugin;
@@ -33,11 +39,46 @@ final class CrawlerManager implements Listener {
         Bukkit.getPluginManager().registerEvents(this, plugin);
     }
 
+    /**
+     * Give the Crawler's death clip time to play before removing its native carrier.
+     * If BetterModel is unavailable or refuses the clip, vanilla death proceeds immediately.
+     */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onCrawlerLethalDamage(EntityDamageEvent event) {
+        if (!(event.getEntity() instanceof Zombie zombie) || !isCrawler(zombie)) return;
+        UUID id = zombie.getUniqueId();
+        if (dying.contains(id)) {
+            event.setCancelled(true);
+            return;
+        }
+        if (event.getFinalDamage() + 1.0e-6 < zombie.getHealth()) return;
+        var models = plugin.models();
+        if (models == null || !models.playOneShot(zombie, "death")) return;
+
+        // Preserve one health point under an invulnerability lock while the visual finishes.
+        event.setCancelled(true);
+        dying.add(id);
+        zombie.setHealth(1.0);
+        zombie.setAI(false);
+        zombie.setInvulnerable(true);
+        zombie.setVelocity(new Vector(0, 0, 0));
+        BukkitTask finalizer = Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            deathFinalizers.remove(id);
+            if (!zombie.isValid() || zombie.isDead()) {
+                dying.remove(id);
+                return;
+            }
+            zombie.setInvulnerable(false);
+            zombie.setHealth(0.0);
+        }, 40L);
+        deathFinalizers.put(id, finalizer);
+    }
+
     /** Play a full-body impact recoil when the Crawler takes real damage. */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onCrawlerDamaged(EntityDamageEvent event) {
         if (!(event.getEntity() instanceof Zombie zombie) || !isCrawler(zombie)
-                || event.getFinalDamage() <= 0.0) return;
+                || dying.contains(zombie.getUniqueId()) || event.getFinalDamage() <= 0.0) return;
         var models = plugin.models();
         if (models == null) return;
         long now = System.currentTimeMillis();
@@ -51,7 +92,7 @@ final class CrawlerManager implements Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onCrawlerMeleeHit(EntityDamageByEntityEvent event) {
         if (!(event.getDamager() instanceof Zombie zombie) || !isCrawler(zombie)
-                || event.getFinalDamage() <= 0.0) return;
+                || dying.contains(zombie.getUniqueId()) || event.getFinalDamage() <= 0.0) return;
         var models = plugin.models();
         if (models == null) return;
         long now = System.currentTimeMillis();
@@ -64,8 +105,12 @@ final class CrawlerManager implements Listener {
     @EventHandler
     public void onCrawlerDeath(EntityDeathEvent event) {
         if (event.getEntity() instanceof Zombie zombie) {
-            attackCooldowns.remove(zombie.getUniqueId());
-            damageCooldowns.remove(zombie.getUniqueId());
+            UUID id = zombie.getUniqueId();
+            attackCooldowns.remove(id);
+            damageCooldowns.remove(id);
+            dying.remove(id);
+            BukkitTask finalizer = deathFinalizers.remove(id);
+            if (finalizer != null) finalizer.cancel();
         }
     }
 
@@ -181,6 +226,19 @@ final class CrawlerManager implements Listener {
             if (!force) plugin.budget().rollback();
             return "Test Crawler spawn failed: " + failure.getMessage();
         }
+    }
+
+    void shutdown() {
+        for (BukkitTask task : deathFinalizers.values()) task.cancel();
+        deathFinalizers.clear();
+        for (UUID id : new HashSet<>(dying)) {
+            var entity = Bukkit.getEntity(id);
+            if (entity instanceof Zombie zombie && zombie.isValid()) {
+                zombie.setInvulnerable(false);
+                zombie.setAI(true);
+            }
+        }
+        dying.clear();
     }
 
     /** Creates 1–4 low-profile crawlers from a Popper, using only nearby already-loaded safe positions. */
