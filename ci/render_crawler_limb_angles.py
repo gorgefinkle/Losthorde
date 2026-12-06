@@ -186,6 +186,38 @@ def main() -> None:
     if not animation:
         raise SystemExit("Crawler crawl animation is missing")
 
+    # Exposed arm bones must share the exact pivot and rotation of the arm
+    # group they replace. A drifting pivot makes the stump look like another head.
+    model_groups = {group["name"]: group for group in model["groups"]}
+    for side in ("left", "right"):
+        arm = model_groups["arm_" + side]
+        bone = model_groups["bone_arm_" + side]
+        if bone.get("origin") != arm.get("origin") or bone.get("rotation") != arm.get("rotation"):
+            raise SystemExit(
+                f"bone_arm_{side} must use the original arm socket pivot and orientation"
+            )
+
+    # The shirt hem trim must not point into the transparent lower half of
+    # the vanilla zombie skin; this was the source of the black rectangle.
+    expected_trim_uvs = {
+        "north": [20, 30, 28, 32],
+        "east": [16, 30, 20, 32],
+        "south": [28, 30, 32, 32],
+        "west": [32, 30, 36, 32],
+        "up": [20, 16, 28, 20],
+        "down": [28, 16, 32, 20],
+    }
+    trim_element = next(e for e in model["elements"] if e["name"] == "shirt_trim")
+    for face_name, expected in expected_trim_uvs.items():
+        actual = trim_element["faces"][face_name]["uv"]
+        if actual != expected:
+            raise SystemExit(
+                f"shirt_trim.{face_name} UV mismatch: expected {expected}, got {actual}"
+            )
+        u0, v0, u1, v1 = expected
+        if texture.crop((u0, v0, u1, v1)).getchannel("A").getextrema() != (255, 255):
+            raise SystemExit(f"shirt_trim.{face_name} still samples transparent texture pixels")
+
     # Validate the feet against the vanilla adult-zombie 64x64 UV layout.
     expected_foot_uvs = {
         "leg_right": {"down": [4, 28, 8, 32], "up": [4, 16, 8, 20]},
@@ -206,8 +238,8 @@ def main() -> None:
     output_dir = Path(args.output_dir)
     manifest = []
     variants = (
-        ("arm_left", "bone_arm_left", [-4.0, 20.5, 0.0], -1.0),
-        ("arm_right", "bone_arm_right", [4.0, 20.5, 0.0], 1.0),
+        ("arm_left", "bone_arm_left", [-5.5, 22.0, 0.0], -1.0),
+        ("arm_right", "bone_arm_right", [5.5, 22.0, 0.0], 1.0),
         ("leg_left", "bone_leg_left", [-2.0, 13.5, 0.0], -1.0),
         ("leg_right", "bone_leg_right", [2.0, 13.5, 0.0], 1.0),
     )
