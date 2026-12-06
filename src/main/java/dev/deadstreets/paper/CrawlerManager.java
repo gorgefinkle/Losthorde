@@ -33,7 +33,7 @@ final class CrawlerManager implements Listener {
         Bukkit.getPluginManager().registerEvents(this, plugin);
     }
 
-    /** Play a short articulated flinch when the Crawler takes real damage. */
+    /** Play a full-body impact recoil when the Crawler takes real damage. */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onCrawlerDamaged(EntityDamageEvent event) {
         if (!(event.getEntity() instanceof Zombie zombie) || !isCrawler(zombie)
@@ -42,7 +42,7 @@ final class CrawlerManager implements Listener {
         if (models == null) return;
         long now = System.currentTimeMillis();
         Long previous = damageCooldowns.get(zombie.getUniqueId());
-        if (previous != null && now - previous < 180L) return;
+        if (previous != null && now - previous < 600L) return;
         damageCooldowns.put(zombie.getUniqueId(), now);
         models.playOneShot(zombie, "damage");
     }
