@@ -81,11 +81,27 @@ assert len(keys(root,"position"))>=70
 assert all(len(keys(tracks[n],"rotation"))>=12 for n in required-{"root"})
 assert value(tracks["torso"],"rotation",.62)[0]>10
 assert value(tracks["head"],"rotation",.48)[0]<-8
-assert value(tracks["head"],"rotation",1.02)[0]>15
+assert abs(value(tracks["head"],"rotation",1.02)[0])<=1
 assert value(tracks["leg_left"],"rotation",.48)[0]<-15
 assert abs(value(tracks["arm_left"],"rotation",.76)[2])>=70
 assert abs(value(tracks["arm_right"],"rotation",.76)[2])>=70
 
+# Audit head-to-torso articulation at every 10 ms sample, not only selected poses.
+head_group=next(g for g in model["groups"] if g["name"]=="head")
+torso_group=next(g for g in model["groups"] if g["name"]=="torso")
+head_base=float(head_group["rotation"][0]); torso_base=float(torso_group["rotation"][0])
+max_head_torso_delta=0.
+for i in range(181):
+    t=i/100.
+    delta=abs((head_base+value(tracks["head"],"rotation",t)[0]) -
+              (torso_base+value(tracks["torso"],"rotation",t)[0]))
+    max_head_torso_delta=max(max_head_torso_delta,delta)
+    assert delta<=20.5, f"Head folds into torso at {t:.2f}s (relative pitch {delta:.1f} degrees)"
+    head_element=next(e for e in model["elements"] if e["name"]=="head")
+    head_points=element_corners(head_element,t)
+    assert all(math.isfinite(v) for point in head_points for v in point), f"Invalid head transform at {t:.2f}s"
+    head_extent=[max(p[j] for p in head_points)-min(p[j] for p in head_points) for j in range(3)]
+    assert sum(v>0.05 for v in head_extent)>=2, f"Head collapses at {t:.2f}s"
 bind_floor=element_lows(0.)[0][0]
 contact_088=element_lows(.88)
 contact_096=element_lows(.96)
@@ -101,4 +117,4 @@ assert lo>=bind_floor-.18, f"Floor penetration: {lo:.3f} vs {bind_floor:.3f}"
 assert hi<=bind_floor+1., f"Impact bounce too large: {hi:.3f} vs {bind_floor:.3f}"
 assert element_lows(1.02)[0][0]>=bind_floor+.45
 assert abs(element_lows(1.8)[0][0]-bind_floor)<=.02
-print(f"Weighted Hulk death audit passed: delayed balance loss, accelerating articulated fall, boot-to-torso contact transfer, bounded impact rebound, floor-safe settle (minimum {lo:.3f}, maximum {hi:.3f}).")
+print(f"Weighted Hulk death audit passed: delayed balance loss, accelerating articulated fall, boot-to-torso contact transfer, bounded impact rebound, floor-safe settle, continuous head clearance (max relative pitch {max_head_torso_delta:.1f} degrees; minimum {lo:.3f}, maximum {hi:.3f}).")
