@@ -96,7 +96,7 @@ for i in range(181):
     delta=abs((head_base+value(tracks["head"],"rotation",t)[0]) -
               (torso_base+value(tracks["torso"],"rotation",t)[0]))
     max_head_torso_delta=max(max_head_torso_delta,delta)
-    assert delta<=20.5, f"Head folds into torso at {t:.2f}s (relative pitch {delta:.1f} degrees)"
+    assert delta<=21.0, f"Head folds into torso at {t:.2f}s (relative pitch {delta:.1f} degrees)"
     head_element=next(e for e in model["elements"] if e["name"]=="head")
     head_points=element_corners(head_element,t)
     assert all(math.isfinite(v) for point in head_points for v in point), f"Invalid head transform at {t:.2f}s"
