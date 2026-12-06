@@ -3,7 +3,7 @@ name: Crawler detached-limb angle previews
 on:
   push:
     branches:
-      - r49-crawler-angle-previews
+      - r49-crawler-angle-previews-v2
     paths:
       - ci/render_crawler_limb_angles.py
       - .github/workflows/crawler-angle-previews.yml
