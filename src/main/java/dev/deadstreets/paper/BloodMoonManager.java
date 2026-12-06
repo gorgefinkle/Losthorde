@@ -179,7 +179,6 @@ final class BloodMoonManager {
             long day = Math.floorDiv(fullTime, TICKS_PER_DAY);
             long dayTime = Math.floorMod(fullTime, TICKS_PER_DAY);
             boolean eventDay = day > 0 && Math.floorMod(day, interval) == 0;
-            if (evilEyeActive && eventDay) state.skippedDay = day;
             if (evilEyeActive && state.activeDay != Long.MIN_VALUE) {
                 skipActiveWorld(world, state);
             }
@@ -270,17 +269,28 @@ final class BloodMoonManager {
         catch (RuntimeException failure) { plugin.getLogger().fine("Could not remove Blood Moon texture pack for " + player.getName() + ": " + failure.getMessage()); }
     }
 
-    /** Immediately ends every active Blood Moon and marks today's scheduled event skipped. */
+    /** Ends a Blood Moon in progress, or schedules the next Blood Moon to be skipped. */
     void skipForEvilEye() {
         int interval = intervalDays();
         for (World world : Bukkit.getWorlds()) {
             WorldEvent state = worlds.computeIfAbsent(world.getUID(), ignored -> new WorldEvent());
-            long day = Math.floorDiv(world.getFullTime(), TICKS_PER_DAY);
-            boolean eventDay = day > 0 && Math.floorMod(day, interval) == 0;
-            if (eventDay) state.skippedDay = day;
-            if (state.activeDay != Long.MIN_VALUE) {
+            long fullTime = world.getFullTime();
+            long day = Math.floorDiv(fullTime, TICKS_PER_DAY);
+            long dayTime = Math.floorMod(fullTime, TICKS_PER_DAY);
+
+            if (state.activeDay != Long.MIN_VALUE && fullTime < state.endsAtWorldTime) {
                 state.skippedDay = state.activeDay;
                 skipActiveWorld(world, state);
+            } else {
+                boolean scheduledToday = day > 0 && Math.floorMod(day, interval) == 0
+                        && dayTime < SUNRISE_TICK;
+                if (scheduledToday) {
+                    state.skippedDay = day;
+                } else {
+                    long daysUntilNext = interval - Math.floorMod(day, interval);
+                    if (daysUntilNext <= 0L) daysUntilNext = interval;
+                    state.skippedDay = day + daysUntilNext;
+                }
             }
         }
         saveState();
