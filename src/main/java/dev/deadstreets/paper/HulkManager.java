@@ -96,6 +96,73 @@ final class HulkManager {
         equipment.setItemInOffHandDropChance(0.0f);
     }
 
+    /**
+     * The Hulk's death payout: a substantial amount of infected tissue, a small
+     * quantity of bone, and one weighted practical salvage item.
+     */
+    List<ItemStack> createLoot() {
+        var config = plugin.getConfig();
+        List<ItemStack> drops = new ArrayList<>();
+
+        int fleshMin = boundedInt(config.getInt("special-infected.hulk.drops.rotten-flesh.min", 5), 0, 64);
+        int fleshMax = boundedInt(config.getInt("special-infected.hulk.drops.rotten-flesh.max", 8), fleshMin, 64);
+        int flesh = roll(fleshMin, fleshMax);
+        if (flesh > 0) drops.add(new ItemStack(Material.ROTTEN_FLESH, flesh));
+
+        int boneMin = boundedInt(config.getInt("special-infected.hulk.drops.bones.min", 1), 0, 2);
+        int boneMax = boundedInt(config.getInt("special-infected.hulk.drops.bones.max", 2), boneMin, 2);
+        int bones = roll(boneMin, boneMax);
+        if (bones > 0) drops.add(new ItemStack(Material.BONE, bones));
+
+        // Exactly one weighted salvage result: useful materials, not implausible treasure.
+        List<Map<?, ?>> entries = config.getMapList("special-infected.hulk.drops.salvage");
+        int totalWeight = 0;
+        for (Map<?, ?> entry : entries) {
+            Object raw = entry.get("weight");
+            int weight = raw instanceof Number n ? Math.max(0, n.intValue()) : 0;
+            totalWeight = Math.addExact(totalWeight, weight);
+        }
+        if (totalWeight > 0) {
+            int ticket = ThreadLocalRandom.current().nextInt(totalWeight);
+            for (Map<?, ?> entry : entries) {
+                Object rawWeight = entry.get("weight");
+                int weight = rawWeight instanceof Number n ? Math.max(0, n.intValue()) : 0;
+                if (weight == 0) continue;
+                ticket -= weight;
+                if (ticket >= 0) continue;
+
+                Object rawItem = entry.get("item");
+                Material material = rawItem == null ? null : Material.matchMaterial(rawItem.toString());
+                if (material == null || material.isAir()) break;
+                Object rawMin = entry.get("min"), rawMax = entry.get("max");
+                int min = rawMin instanceof Number n ? boundedInt(n.intValue(), 1, 64) : 1;
+                int max = rawMax instanceof Number n ? boundedInt(n.intValue(), min, 64) : min;
+                drops.add(new ItemStack(material, roll(min, max)));
+                break;
+            }
+        }
+        return drops;
+    }
+
+    void applyDrops(EntityDeathEvent event) {
+        if (!(event.getEntity() instanceof Zombie zombie) || !isHulk(zombie)) return;
+        // Replace only the vanilla zombie loot entries; unrelated drops from other plugins remain.
+        event.getDrops().removeIf(item -> item.getType() == Material.ROTTEN_FLESH
+                || item.getType() == Material.BONE
+                || item.getType() == Material.IRON_INGOT
+                || item.getType() == Material.CARROT
+                || item.getType() == Material.POTATO);
+        event.getDrops().addAll(createLoot());
+    }
+
+    private static int roll(int min, int max) {
+        return min == max ? min : ThreadLocalRandom.current().nextInt(min, max + 1);
+    }
+
+    private static int boundedInt(int value, int min, int max) {
+        return Math.max(min, Math.min(max, value));
+    }
+
     boolean hasEquipment(Zombie zombie) {
         var equipment = zombie.getEquipment();
         if (equipment == null) return false;
