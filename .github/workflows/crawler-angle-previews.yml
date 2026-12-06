@@ -32,6 +32,7 @@ jobs:
             --model src/main/resources/bettermodel/models/deadstreets_crawler.bbmodel \
             --texture src/main/resources/bettermodel/zombie_base.png \
             --output-dir preview/crawler-limb-angles
+          cp src/main/resources/bettermodel/zombie_base.png preview/crawler-limb-angles/zombie_base.png
       - name: Upload individual GIF previews
         uses: actions/upload-artifact@v4
         with:
