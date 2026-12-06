@@ -102,6 +102,7 @@ jobs:
                           assert leg_element["to"] == ([0, 12, 2] if side == "left" else [4, 12, 2]), f"Crawler {side} leg must end at the hip with a constant cross-section"
                           assert [leg_element["to"][i] - leg_element["from"][i] for i in range(3)] == [4, 12, 4], f"Crawler {side} leg must be one uniform 4x12x4 prism"
                           assert leg_element["origin"] == leg_group["origin"], f"Crawler {side} leg pivot must stay at the hip"
+                          assert leg_element["faces"]["down"]["uv"] == [8, 16, 12, 20], f"Crawler {side} leg end must use normal trouser texture, not a shoe sole"
                   else:
                       for side in ("left", "right"):
                           shoe_group = group_by_name["shoe_" + side]
