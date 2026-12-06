@@ -205,8 +205,11 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
                 throw new IllegalStateException("Hulk attack damage is not the configured high-damage value: "
                         + (attack == null ? "missing" : attack.getBaseValue()) + " (expected " + expectedAttack + ")");
             }
-            if (hulk.getCanPickupItems() || hulks.hasEquipment(hulk)) {
-                throw new IllegalStateException("Hulk must not pick up or retain weapons/armor");
+            if (hulk.getCanPickupItems()) {
+                throw new IllegalStateException("Hulk pickup flag remained enabled after no-equipment enforcement");
+            }
+            if (hulks.hasEquipment(hulk)) {
+                throw new IllegalStateException("Hulk retained non-empty equipment after no-equipment enforcement");
             }
             // Simulate another plugin or an admin assigning gear after spawn; the Hulk rule
             // must immediately strip every occupied slot rather than merely hiding its model.
