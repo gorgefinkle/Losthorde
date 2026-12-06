@@ -47,6 +47,8 @@ import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockDispenseArmorEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.Locale;
@@ -71,6 +73,7 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
     private BloodMoonManager bloodMoon;
     private WalkerBudget walkerBudget;
     private HulkManager hulks;
+    private EvilEyeManager evilEye;
     private CrawlerManager crawlers;
     private RunnerManager runners;
     private PopperManager poppers;
@@ -82,6 +85,8 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
     WalkerBudget budget() { return walkerBudget; }
     CrawlerManager crawlers() { return crawlers; }
     BetterModelBridge models() { return models; }
+    EvilEyeManager evilEye() { return evilEye; }
+    BloodMoonManager bloodMoon() { return bloodMoon; }
     boolean isManagedWalker(Zombie z) {return z.getPersistentDataContainer().has(walkerTag, PersistentDataType.BYTE);}
     boolean isCrawler(Zombie z) { return crawlers != null && crawlers.isCrawler(z); }
     void recordObservers(World w,long now) {
@@ -110,6 +115,7 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
         scragglerTag = new NamespacedKey(this, "scraggler_v1");
         hordeMemberTag = new NamespacedKey(this, "horde_id");
         walkerBudget = new WalkerBudget(this);
+        evilEye = new EvilEyeManager(this);
         hulks = new HulkManager(this);
         crawlers = new CrawlerManager(this);
         runners = new RunnerManager(this);
@@ -221,41 +227,64 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
                 throw new IllegalStateException("Hulk gear-enforcement smoke test left equipment on the entity");
             }
 
-            // Exercise the actual configured Hulk loot generator without killing the smoke-test entity.
-            var salvageEntries = hulks.salvageEntries();
-            if (salvageEntries.isEmpty()) {
-                throw new IllegalStateException("Hulk salvage table must contain practical material drops");
-            }
-            for (var entry : salvageEntries) {
-                Object chance = entry.get("chance");
-                if (!(chance instanceof Number number) || number.doubleValue() < 0.0 || number.doubleValue() > 1.0) {
-                    throw new IllegalStateException("Hulk salvage entries must have a chance from 0.0 to 1.0");
-                }
-            }
-            var allowedSalvage = java.util.EnumSet.of(
-                    org.bukkit.Material.COAL, org.bukkit.Material.COPPER_INGOT,
-                    org.bukkit.Material.LEATHER, org.bukkit.Material.STRING,
-                    org.bukkit.Material.IRON_INGOT, org.bukkit.Material.GUNPOWDER,
-                    org.bukkit.Material.REDSTONE, org.bukkit.Material.GOLD_NUGGET,
-                    org.bukkit.Material.FLINT);
-            for (int roll = 0; roll < 64; roll++) {
-                var loot = hulks.createLoot();
-                int flesh = 0, bones = 0, salvage = 0;
-                for (var item : loot) {
-                    if (item.getType() == org.bukkit.Material.ROTTEN_FLESH) {
-                        flesh += item.getAmount();
-                    } else if (item.getType() == org.bukkit.Material.BONE) {
-                        bones += item.getAmount();
-                    } else if (allowedSalvage.contains(item.getType())) {
-                        salvage++;
-                    } else {
-                        throw new IllegalStateException("Unexpected Hulk loot material: " + item.getType());
+            // Deterministically exercise every approved Hulk drop without killing the smoke-test entity.
+            var minimumLoot = hulks.createLoot(() -> 0.0, (min, max) -> min);
+            int flesh = 0, bones = 0, leather = 0, slimeballs = 0;
+            int splashPotions = 0, drinkablePotions = 0, rustedKeys = 0, evilEyes = 0;
+            var potionTypes = new java.util.HashSet<org.bukkit.potion.PotionType>();
+            for (var item : minimumLoot) {
+                switch (item.getType()) {
+                    case ROTTEN_FLESH -> flesh += item.getAmount();
+                    case BONE -> bones += item.getAmount();
+                    case LEATHER -> leather += item.getAmount();
+                    case SLIME_BALL -> slimeballs += item.getAmount();
+                    case SPLASH_POTION -> {
+                        splashPotions += item.getAmount();
+                        if (!(item.getItemMeta() instanceof org.bukkit.inventory.meta.PotionMeta meta)
+                                || meta.getBasePotionType() == null) {
+                            throw new IllegalStateException("Hulk splash potion is missing its base potion effect");
+                        }
+                        potionTypes.add(meta.getBasePotionType());
                     }
+                    case POTION -> {
+                        drinkablePotions += item.getAmount();
+                        if (!(item.getItemMeta() instanceof org.bukkit.inventory.meta.PotionMeta meta)
+                                || meta.getBasePotionType() == null) {
+                            throw new IllegalStateException("Hulk drinkable potion is missing its base potion effect");
+                        }
+                        potionTypes.add(meta.getBasePotionType());
+                    }
+                    case TRIPWIRE_HOOK -> {
+                        if (hulks.isRustedKey(item)) rustedKeys += item.getAmount();
+                        else throw new IllegalStateException("Unmarked tripwire hook appeared in Hulk loot");
+                    }
+                    case ECHO_SHARD -> {
+                        if (evilEye != null && evilEye.isPendant(item)) evilEyes += item.getAmount();
+                        else throw new IllegalStateException("Unmarked echo shard appeared in Hulk loot");
+                    }
+                    default -> throw new IllegalStateException("Unapproved Hulk loot material: " + item.getType());
                 }
-                if (flesh < 8 || flesh > 19 || bones < 1 || bones > 2 || salvage > salvageEntries.size()) {
-                    throw new IllegalStateException("Hulk loot outside configured quantities: flesh=" + flesh
-                            + ", bones=" + bones + ", salvage-stacks=" + salvage);
-                }
+            }
+            var expectedPotionTypes = java.util.EnumSet.of(
+                    org.bukkit.potion.PotionType.HEALING,
+                    org.bukkit.potion.PotionType.STRONG_HEALING,
+                    org.bukkit.potion.PotionType.STRENGTH,
+                    org.bukkit.potion.PotionType.LONG_STRENGTH,
+                    org.bukkit.potion.PotionType.STRONG_STRENGTH);
+            if (flesh != 8 || bones != 1 || leather != 1 || slimeballs != 1
+                    || splashPotions != 2 || drinkablePotions != 3
+                    || rustedKeys != 1 || evilEyes != 1 || !potionTypes.equals(expectedPotionTypes)) {
+                throw new IllegalStateException("Deterministic Hulk minimum loot did not match the approved table: "
+                        + "flesh=" + flesh + ", bones=" + bones + ", leather=" + leather
+                        + ", slimeballs=" + slimeballs + ", splash=" + splashPotions
+                        + ", drinkable=" + drinkablePotions + ", keys=" + rustedKeys
+                        + ", evil-eyes=" + evilEyes + ", potion-types=" + potionTypes);
+            }
+            int minimumExperience = hulks.experienceDrop((min, max) -> min);
+            int maximumExperience = hulks.experienceDrop((min, max) -> max);
+            if (minimumExperience != 20 || maximumExperience != 30) {
+                throw new IllegalStateException("Hulk experience range must be 20–30, got "
+                        + minimumExperience + "–" + maximumExperience);
             }
 
             var scale = hulk.getAttribute(org.bukkit.attribute.Attribute.SCALE);
@@ -452,6 +481,7 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
     }
     @EventHandler public void onZombieDeath(EntityDeathEvent event) {
         if(event.getEntity() instanceof Zombie zombie) {
+            if (hulks != null) hulks.applyDrops(event);
             hulkAttackCooldowns.remove(zombie.getUniqueId());
             if (models != null) models.forgetEntity(zombie);
             scragglers.onZombieDeath(zombie);
@@ -514,6 +544,35 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true) public void onBlockExplosion(BlockExplodeEvent event) {
         var at=event.getBlock().getLocation();hordes.sound(at.getWorld(),at.getX(),at.getZ(),2.5);scragglers.sound(at.getWorld(),at.getX(),at.getZ(),2.5);
     }
+    @EventHandler(priority=EventPriority.HIGHEST, ignoreCancelled=true)
+    public void onEvilEyePendantUse(PlayerInteractEvent event) {
+        if (event.getAction() != Action.RIGHT_CLICK_AIR && event.getAction() != Action.RIGHT_CLICK_BLOCK) return;
+        ItemStack held = event.getHand() == EquipmentSlot.OFF_HAND
+                ? event.getPlayer().getInventory().getItemInOffHand()
+                : event.getPlayer().getInventory().getItemInMainHand();
+        if (evilEye == null || !evilEye.isPendant(held)) return;
+
+        event.setCancelled(true);
+        if (evilEye.active()) {
+            event.getPlayer().sendMessage(ChatColor.DARK_PURPLE
+                    + "The Evil Eye's ward is already active. Your pendant was not consumed.");
+            return;
+        }
+        if (!evilEye.activate(event.getPlayer())) {
+            event.getPlayer().sendMessage(ChatColor.RED
+                    + "The Evil Eye could not awaken here. Your pendant was not consumed.");
+            return;
+        }
+        if (held.getAmount() <= 1) {
+            if (event.getHand() == EquipmentSlot.OFF_HAND) event.getPlayer().getInventory().setItemInOffHand(null);
+            else event.getPlayer().getInventory().setItemInMainHand(null);
+        } else {
+            held.setAmount(held.getAmount() - 1);
+        }
+        event.getPlayer().sendMessage(ChatColor.DARK_PURPLE
+                + "The Evil Eye awakens. Blood Moons are turned aside and no new hordes will form for 2 Minecraft days.");
+    }
+
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true) public void onInteract(PlayerInteractEvent event) {
         if(event.getAction()!=Action.RIGHT_CLICK_BLOCK || event.getClickedBlock()==null)return;
         if(event.getClickedBlock().getBlockData() instanceof Openable) {
