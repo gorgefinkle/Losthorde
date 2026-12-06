@@ -55,6 +55,7 @@ final class BloodMoonManager {
     private static final class WorldEvent {
         long warnedDay = Long.MIN_VALUE;
         long activeDay = Long.MIN_VALUE;
+        long skippedDay = Long.MIN_VALUE;
         long nextWaveAtWorldTime;
         long startsAtWorldTime;
         long endsAtWorldTime;
@@ -89,8 +90,11 @@ final class BloodMoonManager {
 
     boolean shouldBlockSleep(World world) {
         if (!plugin.getConfig().getBoolean("blood-moon.enabled", true)) return false;
+        if (plugin.evilEye() != null && plugin.evilEye().active()) return false;
         long fullTime = world.getFullTime();
         long day = Math.floorDiv(fullTime, TICKS_PER_DAY);
+        WorldEvent state = worlds.get(world.getUID());
+        if (state != null && state.skippedDay == day) return false;
         long dayTime = Math.floorMod(fullTime, TICKS_PER_DAY);
         int interval = intervalDays();
         boolean scheduledNight = day > 0 && Math.floorMod(day, interval) == 0
@@ -164,6 +168,7 @@ final class BloodMoonManager {
             return;
         }
         int interval = intervalDays();
+        boolean evilEyeActive = plugin.evilEye() != null && plugin.evilEye().active();
         int maxWaves = Math.max(1, Math.min(8, plugin.getConfig().getInt("blood-moon.waves", 3)));
         long waveIntervalTicks = Math.max(30, Math.min(300,
                 plugin.getConfig().getLong("blood-moon.wave-interval-seconds", 90))) * 20L;
@@ -174,6 +179,10 @@ final class BloodMoonManager {
             long day = Math.floorDiv(fullTime, TICKS_PER_DAY);
             long dayTime = Math.floorMod(fullTime, TICKS_PER_DAY);
             boolean eventDay = day > 0 && Math.floorMod(day, interval) == 0;
+            if (evilEyeActive && eventDay) state.skippedDay = day;
+            if (evilEyeActive && state.activeDay != Long.MIN_VALUE) {
+                skipActiveWorld(world, state);
+            }
             if (state.activeDay != Long.MIN_VALUE) {
                 long sunrise = state.activeDay * TICKS_PER_DAY + SUNRISE_TICK;
                 if (state.endsAtWorldTime > sunrise) {
@@ -182,7 +191,8 @@ final class BloodMoonManager {
                 }
             }
 
-            if (eventDay && dayTime >= 6_000L && dayTime < 13_000L && state.warnedDay != day) {
+            if (!evilEyeActive && state.skippedDay != day
+                    && eventDay && dayTime >= 6_000L && dayTime < 13_000L && state.warnedDay != day) {
                 state.warnedDay = day;
                 saveState();
                 for (Player player : world.getPlayers()) {
@@ -191,7 +201,8 @@ final class BloodMoonManager {
                 }
             }
 
-            if (eventDay && dayTime >= 13_000L && dayTime < SUNRISE_TICK
+            if (!evilEyeActive && state.skippedDay != day
+                    && eventDay && dayTime >= 13_000L && dayTime < SUNRISE_TICK
                     && state.activeDay != day) {
                 begin(world, state, day);
             }
@@ -257,6 +268,38 @@ final class BloodMoonManager {
         if (!moonPackPlayers.remove(player.getUniqueId())) return;
         try { player.removeResourcePack(MOON_PACK_ID); }
         catch (RuntimeException failure) { plugin.getLogger().fine("Could not remove Blood Moon texture pack for " + player.getName() + ": " + failure.getMessage()); }
+    }
+
+    /** Immediately ends every active Blood Moon and marks today's scheduled event skipped. */
+    void skipForEvilEye() {
+        int interval = intervalDays();
+        for (World world : Bukkit.getWorlds()) {
+            WorldEvent state = worlds.computeIfAbsent(world.getUID(), ignored -> new WorldEvent());
+            long day = Math.floorDiv(world.getFullTime(), TICKS_PER_DAY);
+            boolean eventDay = day > 0 && Math.floorMod(day, interval) == 0;
+            if (eventDay) state.skippedDay = day;
+            if (state.activeDay != Long.MIN_VALUE) {
+                state.skippedDay = state.activeDay;
+                skipActiveWorld(world, state);
+            }
+        }
+        saveState();
+        syncMoonPackForOnlinePlayers();
+    }
+
+    private void skipActiveWorld(World world, WorldEvent state) {
+        clearDisplays(state);
+        if (state.activeDay != Long.MIN_VALUE) {
+            for (Player player : world.getPlayers()) {
+                plugin.showTitleNotice(player, ChatColor.DARK_PURPLE + "THE EVIL EYE HAS AWAKENED",
+                        ChatColor.LIGHT_PURPLE + "The Blood Moon is turned aside.");
+            }
+        }
+        state.activeDay = Long.MIN_VALUE;
+        state.startsAtWorldTime = 0L;
+        state.endsAtWorldTime = 0L;
+        state.wavesSent = 0;
+        state.nextWaveAtWorldTime = 0L;
     }
 
     private void begin(World world, WorldEvent state, long day) {
@@ -497,7 +540,7 @@ final class BloodMoonManager {
                 if (line.isBlank() || line.startsWith("#")) continue;
                 if (++count > 10_000) throw new IOException("Blood Moon state exceeds record limit");
                 String[] p = line.split("\\|", -1);
-                if (p.length != 6 && p.length != 7) continue;
+                if (p.length < 6 || p.length > 8) continue;
                 try {
                     UUID id = UUID.fromString(p[0]);
                     WorldEvent state = worlds.computeIfAbsent(id, ignored -> new WorldEvent());
@@ -512,7 +555,7 @@ final class BloodMoonManager {
                         long remainingMillis = Math.max(0L, savedNextWave - System.currentTimeMillis());
                         state.nextWaveAtWorldTime = currentWorldTime + (remainingMillis + 49L) / 50L;
                     }
-                    if (p.length == 7) {
+                    if (p.length >= 7) {
                         state.startsAtWorldTime = Long.parseLong(p[4]);
                         state.endsAtWorldTime = Long.parseLong(p[5]);
                         state.wavesSent = Math.max(0, Math.min(8, Integer.parseInt(p[6])));
@@ -522,6 +565,7 @@ final class BloodMoonManager {
                                 ? 0L : state.activeDay * TICKS_PER_DAY + 13_000L;
                         state.wavesSent = Math.max(0, Math.min(8, Integer.parseInt(p[5])));
                     }
+                    if (p.length == 8) state.skippedDay = Long.parseLong(p[7]);
                 } catch (RuntimeException malformed) {
                     plugin.getLogger().warning("Ignoring malformed Blood Moon state record");
                 }
@@ -537,12 +581,12 @@ final class BloodMoonManager {
             Files.createDirectories(file.getParent());
             Path tmp = file.resolveSibling("blood-moon-state-v3.txt.tmp");
             List<String> lines = new ArrayList<>();
-            lines.add("# world UUID | warned day | active day | next wave world tick | start world tick | end world tick | waves sent");
+            lines.add("# world UUID | warned day | active day | next wave world tick | start world tick | end world tick | waves sent | Evil Eye skipped day");
             for (Map.Entry<UUID, WorldEvent> entry : worlds.entrySet()) {
                 WorldEvent state = entry.getValue();
                 lines.add(entry.getKey() + "|" + state.warnedDay + "|" + state.activeDay + "|"
                         + state.nextWaveAtWorldTime + "|" + state.startsAtWorldTime + "|"
-                        + state.endsAtWorldTime + "|" + state.wavesSent);
+                        + state.endsAtWorldTime + "|" + state.wavesSent + "|" + state.skippedDay);
             }
             Files.write(tmp, lines, StandardCharsets.UTF_8);
             try {
