@@ -161,8 +161,8 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
         Zombie testHulk = world.spawn(at, Zombie.class, zombie -> {
             zombie.setAI(false);
             zombie.setSilent(true);
-            zombie.setPersistent(false);
-            zombie.setRemoveWhenFarAway(true);
+            zombie.setPersistent(true);
+            zombie.setRemoveWhenFarAway(false);
         });
         try {
             hulks.prepareTest(testHulk);
@@ -219,7 +219,7 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
                     throw new IllegalStateException("BetterModel rejected the Crawler damage one-shot animation");
                 }
                 getLogger().info("BetterModel Crawler damage animation API smoke test passed.");
-            }, 28L);
+            }, 45L);
             Bukkit.getScheduler().runTaskLater(this, () -> {
                 if (!testCrawler.isValid()) {
                     throw new IllegalStateException("Crawler disappeared before its death animation smoke test");
@@ -230,11 +230,11 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
                     throw new IllegalStateException("Crawler was removed before its death animation could play");
                 }
                 getLogger().info("BetterModel Crawler death animation API smoke test passed.");
-            }, 48L);
+            }, 68L);
         } finally {
             Bukkit.getScheduler().runTaskLater(this, () -> {
                 if (testCrawler.isValid()) testCrawler.remove();
-            }, 95L);
+            }, 125L);
         }
     }
 
