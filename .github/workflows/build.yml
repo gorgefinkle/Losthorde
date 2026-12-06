@@ -75,17 +75,31 @@ jobs:
                           assert times[0] == 0.0 and abs(times[-1] - damage["length"]) < 1e-5 and len(times) >= 5, f"Crawler damage/{bone_name} must cover the full hit reaction"
                   root = next(group for group in model["groups"] if group["uuid"] == model["outliner"][0]["uuid"])
                   group_by_name = {g["name"]: g for g in model["groups"]}
-                  for side in ("left", "right"):
-                      shoe_group = group_by_name["shoe_" + side]
-                      leg_group = group_by_name["leg_" + side]
-                      assert shoe_group["uuid"] in leg_group["children"], f"{path}: {side} shoe is not parented to its leg"
-                      assert shoe_group["uuid"] not in root["children"], f"{path}: {side} shoe should inherit the leg hierarchy"
-                      shoe_element = next(e for e in model["elements"] if e["name"] == "shoe_" + side)
-                      assert shoe_element["origin"] == leg_group["origin"], f"{path}: {side} boot cube origin must match the leg pivot"
+                  if animation == "crawl":
+                      crawler_elements = {element["name"]: element for element in model["elements"]}
+                      for side in ("left", "right"):
+                          leg_name = "leg_" + side
+                          leg_group = group_by_name[leg_name]
+                          leg_element = crawler_elements[leg_name]
+                          assert leg_group["children"] == [leg_element["uuid"]], f"Crawler {side} leg must be one uninterrupted cube with no attached foot"
+                          assert "shoe_" + side not in group_by_name and "shoe_" + side not in crawler_elements, f"Crawler {side} must not have a separate foot group or element"
+                          assert leg_element["from"] == ([-4, 0, -2] if side == "left" else [0, 0, -2]), f"Crawler {side} leg must start at ground level"
+                          assert leg_element["to"] == ([0, 12, 2] if side == "left" else [4, 12, 2]), f"Crawler {side} leg must end at the hip with a constant cross-section"
+                          assert [leg_element["to"][i] - leg_element["from"][i] for i in range(3)] == [4, 12, 4], f"Crawler {side} leg must be one uniform 4x12x4 prism"
+                          assert leg_element["origin"] == leg_group["origin"], f"Crawler {side} leg pivot must stay at the hip"
+                  else:
+                      for side in ("left", "right"):
+                          shoe_group = group_by_name["shoe_" + side]
+                          leg_group = group_by_name["leg_" + side]
+                          assert shoe_group["uuid"] in leg_group["children"], f"{path}: {side} Hulk shoe is not parented to its leg"
+                          assert shoe_group["uuid"] not in root["children"], f"{path}: {side} Hulk shoe should inherit the leg hierarchy"
+                          shoe_element = next(e for e in model["elements"] if e["name"] == "shoe_" + side)
+                          assert shoe_element["origin"] == leg_group["origin"], f"{path}: {side} Hulk boot cube origin must match the leg pivot"
                   if animation == "crawl":
                       crawl_anim = next(a for a in model["animations"] if a["name"] == "crawl")
                       crawler_elements = {element["name"]: element for element in model["elements"]}
                       assert not any(name.startswith("crawler_hand_") for name in crawler_elements), "Crawler hands must be part of each single-piece arm, not separate cubes"
+                      assert not any(name.startswith("shoe_") for name in crawler_elements), "Crawler legs must not have separate feet"
                       crawler_arm_uvs = {}
                       for side in ("left", "right"):
                           arm_name = "arm_" + side
@@ -473,7 +487,7 @@ jobs:
           assert "matchingUvSignature(model, expectedUv)" in pack_hook, "Fully-obfuscated item names must retain the UV-signature fallback"
           assert "expectedUvByItemId()" in pack_hook and "hasUvSignature(model, expectedSignature)" in pack_hook, "Named part identities must retain their expected Blockbench UV validation"
           assert "Expected 9 unique Dead Streets zombie UV signatures" not in pack_hook and "matchedUvCounts" not in pack_hook, "Identical mirrored limb textures must not be rejected for sharing UV layouts"
-          assert '"deadstreets_crawler"' in identity and '"deadstreets_hulk"' in identity and '"shoe_left"' in identity, "Stable item identity policy must cover Crawler and Hulk shoe parts"
+          assert '"deadstreets_crawler"' in identity and '"deadstreets_hulk"' in identity and '"shoe_left"' in identity and '"PARTS_BY_MODEL"' in identity, "Stable item identity policy must keep the Crawler leg-only while retaining Hulk shoe identities"
           assert "dev/deadstreets/core/BetterModelPartIdentity.class" in names, "Stable BetterModel part identity helper missing from the plugin JAR"
           assert 'path.contains("deadstreets_")' not in pack_hook and 'itemPath.contains("deadstreets_")' not in pack_hook, "Do not use fuzzy path substring matching for model identity"
           print("Packaging check passed: optional BetterModel integration, forward-reaching horizontal Crawler, broad brute Hulk model with leg-linked feet, official vanilla 26.2 base skin embedded and namespaced, UV-matched item-atlas sprite, both model assets and targeted identity display are present.")
@@ -588,7 +602,7 @@ jobs:
           READY=0
           for attempt in $(seq 1 300); do
             if grep -Fq 'BetterModel integrated pack smoke test passed' logs/latest.log 2>/dev/null && grep -Fq 'BetterModel Crawler damage animation API smoke test passed' logs/latest.log 2>/dev/null; then READY=1; break; fi
-            if grep -Eq 'Error occurred while enabling DeadStreets|NoClassDefFoundError|NoSuchMethodError|BetterModel did not import both|BetterModel pack injection failed|BetterModel integrated pack audit failed|Expected 18 Dead Streets item/model parts|Expected all 18 named Dead Streets body parts' logs/latest.log 2>/dev/null; then break; fi
+            if grep -Eq 'Error occurred while enabling DeadStreets|NoClassDefFoundError|NoSuchMethodError|BetterModel did not import both|BetterModel pack injection failed|BetterModel integrated pack audit failed|Expected 16 Dead Streets item/model parts|Expected all 18 named Dead Streets body parts' logs/latest.log 2>/dev/null; then break; fi
             if ! kill -0 "$SERVER_PID" 2>/dev/null; then break; fi
             sleep 1
           done
