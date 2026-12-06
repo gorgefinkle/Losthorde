@@ -1,0 +1,40 @@
+name: Crawler detached-limb angle previews
+
+on:
+  push:
+    branches:
+      - r49-crawler-angle-previews
+    paths:
+      - ci/render_crawler_limb_angles.py
+      - .github/workflows/crawler-angle-previews.yml
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out preview branch
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Extract the official Minecraft 26.2 zombie skin
+        run: bash ci/extract_vanilla_zombie_texture.sh
+      - name: Install preview dependency
+        run: python -m pip install --disable-pip-version-check Pillow
+      - name: Render the four-limb, four-angle preview set
+        run: |
+          python ci/render_crawler_limb_angles.py \
+            --model src/main/resources/bettermodel/models/deadstreets_crawler.bbmodel \
+            --texture src/main/resources/bettermodel/zombie_base.png \
+            --output-dir preview/crawler-limb-angles
+      - name: Upload individual GIF previews
+        uses: actions/upload-artifact@v4
+        with:
+          name: DeadStreets-R49-Crawler-Limb-Angles
+          path: preview/crawler-limb-angles/*
+          if-no-files-found: error
+          retention-days: 30
