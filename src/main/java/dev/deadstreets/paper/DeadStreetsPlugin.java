@@ -222,7 +222,7 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
             }
 
             // Exercise the actual configured Hulk loot generator without killing the smoke-test entity.
-            var salvageEntries = getConfig().getMapList("special-infected.hulk.drops.salvage");
+            var salvageEntries = hulks.salvageEntries();
             if (salvageEntries.isEmpty()) {
                 throw new IllegalStateException("Hulk salvage table must contain practical material drops");
             }
