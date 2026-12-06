@@ -181,6 +181,23 @@ special-infected:
     attack-damage: 16.0
     attack-knockback: 1.6
     knockback-resistance: 0.70
+    drops:
+      # Hulk-specific replacement for vanilla zombie drops.
+      rotten-flesh: {min: 8, max: 19}
+      # Deliberately only one or two bones.
+      bones: {min: 1, max: 2}
+      # One weighted salvage result per Hulk. Weights total 100 (percentage odds).
+      # Materials are practical, scavenged supplies rather than fantasy treasure.
+      salvage:
+        - {item: COAL, weight: 20, min: 2, max: 5}
+        - {item: COPPER_INGOT, weight: 18, min: 1, max: 3}
+        - {item: LEATHER, weight: 16, min: 2, max: 4}
+        - {item: STRING, weight: 14, min: 2, max: 5}
+        - {item: IRON_INGOT, weight: 10, min: 1, max: 2}
+        - {item: GUNPOWDER, weight: 8, min: 1, max: 2}
+        - {item: REDSTONE, weight: 7, min: 1, max: 3}
+        - {item: GOLD_NUGGET, weight: 4, min: 1, max: 2}
+        - {item: FLINT, weight: 3, min: 1, max: 2}
   crawler:
     enabled: true
     spawn-chance: 0.02
