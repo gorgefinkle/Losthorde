@@ -203,6 +203,12 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
                 throw new IllegalStateException("BetterModel rejected the Crawler attack one-shot animation");
             }
             getLogger().info("BetterModel Crawler attack animation API smoke test passed.");
+            Bukkit.getScheduler().runTaskLater(this, () -> {
+                if (!testCrawler.isValid() || !models.playOneShot(testCrawler, "damage")) {
+                    throw new IllegalStateException("BetterModel rejected the Crawler damage one-shot animation");
+                }
+                getLogger().info("BetterModel Crawler damage animation API smoke test passed.");
+            }, 6L);
         } finally {
             Bukkit.getScheduler().runTaskLater(this, () -> {
                 if (testCrawler.isValid()) testCrawler.remove();
