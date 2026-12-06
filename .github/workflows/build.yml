@@ -608,7 +608,7 @@ jobs:
           READY=0
           for attempt in $(seq 1 300); do
             if grep -Fq 'BetterModel integrated pack smoke test passed' logs/latest.log 2>/dev/null && grep -Fq 'BetterModel Crawler damage animation API smoke test passed' logs/latest.log 2>/dev/null; then READY=1; break; fi
-            if grep -Eq 'Error occurred while enabling DeadStreets|NoClassDefFoundError|NoSuchMethodError|BetterModel did not import both|BetterModel pack injection failed|BetterModel integrated pack audit failed|Expected 16 Dead Streets item/model parts|Expected all 18 named Dead Streets body parts' logs/latest.log 2>/dev/null; then break; fi
+            if grep -Eq 'Error occurred while enabling DeadStreets|NoClassDefFoundError|NoSuchMethodError|BetterModel did not import both|BetterModel pack injection failed|BetterModel integrated pack audit failed|Expected 16 Dead Streets item/model parts|Expected all 16 named Dead Streets body parts' logs/latest.log 2>/dev/null; then break; fi
             if ! kill -0 "$SERVER_PID" 2>/dev/null; then break; fi
             sleep 1
           done
