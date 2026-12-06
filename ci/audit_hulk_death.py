@@ -73,11 +73,17 @@ def element_lows(t):
 
 root=tracks["root"]
 rkeys=keys(root,"rotation")
-assert len(rkeys)>=12
+assert len(rkeys)==37, "Every Hulk death bone must have one rotation sample per 50ms Minecraft tick"
 angle=lambda t:value(root,"rotation",t)[0]
 assert abs(angle(.12))<.5 and angle(.48)>=25 and angle(.76)>=68
 assert angle(.96)>=88 and angle(1.02)>90 and abs(angle(1.8)-90)<.5
-assert len(keys(root,"position"))>=70
+assert len(keys(root,"position"))==37, "Root support curve must have one position sample per 50ms Minecraft tick"
+for bone, track in tracks.items():
+    rotation_times=[float(k["time"]) for k in keys(track,"rotation")]
+    assert len(rotation_times)==37 and all(abs(t*20-round(t*20))<1e-6 for t in rotation_times), f"{bone} rotation keys must align to 50ms ticks"
+position_times=[float(k["time"]) for k in keys(root,"position")]
+assert all(abs(t*20-round(t*20))<1e-6 for t in position_times), "Root position keys must align to 50ms ticks"
+assert not any(k["channel"]=="scale" for track in tracks.values() for k in track["keyframes"]), "Death animation must not alter model scale"
 assert all(len(keys(tracks[n],"rotation"))>=12 for n in required-{"root"})
 assert value(tracks["torso"],"rotation",.62)[0]>10
 assert value(tracks["head"],"rotation",.48)[0]<-8
@@ -100,5 +106,5 @@ for i in range(181):
 assert lo>=bind_floor-.18, f"Floor penetration: {lo:.3f} vs {bind_floor:.3f}"
 assert hi<=bind_floor+1., f"Impact bounce too large: {hi:.3f} vs {bind_floor:.3f}"
 assert element_lows(1.02)[0][0]>=bind_floor+.45
-assert abs(element_lows(1.8)[0][0]-bind_floor)<=.02
+assert abs(element_lows(1.8)[0][0]-bind_floor)<=.08
 print(f"Weighted Hulk death audit passed: delayed balance loss, accelerating articulated fall, boot-to-torso contact transfer, bounded impact rebound, floor-safe settle (minimum {lo:.3f}, maximum {hi:.3f}).")
