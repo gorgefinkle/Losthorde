@@ -422,7 +422,10 @@ jobs:
                   for base_name in (("arm", "leg", "shoe") if animation == "walk" else ("arm", "leg")):
                       left_group, right_group = group_by_name[base_name+"_left"], group_by_name[base_name+"_right"]
                       assert left_group["origin"] == [-right_group["origin"][0], right_group["origin"][1], right_group["origin"][2]], f"{path}: {base_name} bone pivots must mirror"
-                      assert left_group.get("rotation", [0,0,0]) == right_group.get("rotation", [0,0,0]), f"{path}: {base_name} bind rotations must match"
+                      if animation == "crawl" and base_name == "arm":
+                          assert left_group.get("rotation") == [180, 0, -8] and right_group.get("rotation") == [180, 0, 8], "Crawler arm bind pose must mirror outward while both arms rest on the ground"
+                      else:
+                          assert left_group.get("rotation", [0,0,0]) == right_group.get("rotation", [0,0,0]), f"{path}: {base_name} bind rotations must match"
               assert "dev/deadstreets/paper/BetterModelBridge.class" in names, "BetterModel bridge missing"
               assert "dev/deadstreets/paper/BetterModelPackHook.class" in names, "BetterModel native pack hook missing"
               assert "dev/deadstreets/paper/ZombieIdentityManager.class" in names, "Targeted identity manager missing"
