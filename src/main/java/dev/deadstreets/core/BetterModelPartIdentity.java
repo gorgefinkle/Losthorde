@@ -7,7 +7,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Stable BetterModel item identifiers for the eighteen Blockbench body parts.
+ * Stable BetterModel item identifiers for each model's actual Blockbench body parts.
  * BetterModel may obfuscate generated model JSON paths, but its item keys retain
  * the imported bone names. UV matching remains a fallback for fully obfuscated packs.
  */
