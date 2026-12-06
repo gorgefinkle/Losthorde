@@ -74,6 +74,19 @@ jobs:
                           assert all(abs(float(k["data_points"][0]["x"])) >= 160 for k in arm_frames), f"Crawler {side} arm must rotate forward after the -90 degree prone root"
                   if animation == "heavy_walk":
                       by_name = {e["name"]: e for e in model["elements"]}
+                      head_dims = [by_name["head"]["to"][i] - by_name["head"]["from"][i] for i in range(3)]
+                      assert max(head_dims) - min(head_dims) < 1e-4, "Hulk head must remain a compact square cube"
+                      expected_depths = {
+                          "arm_left": 6.952, "arm_right": 6.952,
+                          "hulk_shoulder_left": 8.501, "hulk_shoulder_right": 8.501,
+                          "hulk_forearm_left": 8.501, "hulk_forearm_right": 8.501,
+                          "hulk_fist_left": 10.049, "hulk_fist_right": 10.049,
+                          "leg_left": 7.208, "leg_right": 7.208,
+                          "shoe_left": 10.047, "shoe_right": 10.047,
+                      }
+                      for part, expected in expected_depths.items():
+                          depth = by_name[part]["to"][2] - by_name[part]["from"][2]
+                          assert abs(depth - expected) < 0.02, f"Hulk {part} depth changed from the slimmed target"
                       torso = by_name["torso"]
                       # Arm swings are X-axis rotations, so their X clearance from the torso is invariant through heavy_walk.
                       def rotated_x_extreme(element, y_low, y_high, want_max):
