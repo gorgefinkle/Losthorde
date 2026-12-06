@@ -61,16 +61,47 @@ final class HulkManager {
         refreshNativeDimensions(zombie);
         set(zombie, Attribute.MAX_HEALTH, clamp(plugin.getConfig().getDouble("special-infected.hulk.max-health", 50.0), 20.0, 200.0));
         set(zombie, Attribute.MOVEMENT_SPEED, clamp(plugin.getConfig().getDouble("special-infected.hulk.movement-speed", 0.16), 0.05, 0.30));
-        set(zombie, Attribute.ATTACK_DAMAGE, clamp(plugin.getConfig().getDouble("special-infected.hulk.attack-damage", 12.0), 4.0, 40.0));
+        set(zombie, Attribute.ATTACK_DAMAGE, clamp(plugin.getConfig().getDouble("special-infected.hulk.attack-damage", 16.0), 4.0, 40.0));
         set(zombie, Attribute.ATTACK_KNOCKBACK, clamp(plugin.getConfig().getDouble("special-infected.hulk.attack-knockback", 1.6), 0.0, 5.0));
         set(zombie, Attribute.KNOCKBACK_RESISTANCE, clamp(plugin.getConfig().getDouble("special-infected.hulk.knockback-resistance", 0.70), 0.0, 1.0));
         AttributeInstance health = zombie.getAttribute(Attribute.MAX_HEALTH);
         double maximum = health == null ? 50.0 : health.getValue();
         if (zombie.getHealth() > maximum) zombie.setHealth(maximum);
+        // Hulks fight bare-handed. Clear all six vanilla equipment slots, disable pickup,
+        // and set every drop chance to zero so a Hulk can neither acquire nor drop gear.
+        enforceNoEquipment(zombie);
         zombie.setPersistent(true);
         zombie.setRemoveWhenFarAway(false);
         zombie.setShouldBurnInDay(false);
         plugin.models().attach(zombie, "deadstreets_hulk", null);
+    }
+
+    /** Reapply the no-gear rule after any Paper-detected equipment mutation. */
+    void enforceNoEquipment(Zombie zombie) {
+        if (!isHulk(zombie)) return;
+        zombie.setCanPickupItems(false);
+        var equipment = zombie.getEquipment();
+        if (equipment == null) return;
+        equipment.setHelmet(null);
+        equipment.setChestplate(null);
+        equipment.setLeggings(null);
+        equipment.setBoots(null);
+        equipment.setItemInMainHand(null);
+        equipment.setItemInOffHand(null);
+        equipment.setHelmetDropChance(0.0f);
+        equipment.setChestplateDropChance(0.0f);
+        equipment.setLeggingsDropChance(0.0f);
+        equipment.setBootsDropChance(0.0f);
+        equipment.setItemInMainHandDropChance(0.0f);
+        equipment.setItemInOffHandDropChance(0.0f);
+    }
+
+    boolean hasEquipment(Zombie zombie) {
+        var equipment = zombie.getEquipment();
+        if (equipment == null) return false;
+        return equipment.getHelmet() != null || equipment.getChestplate() != null
+                || equipment.getLeggings() != null || equipment.getBoots() != null
+                || equipment.getItemInMainHand() != null || equipment.getItemInOffHand() != null;
     }
 
     /**
