@@ -550,6 +550,7 @@ jobs:
             exit 1
           fi
           grep -F 'BetterModel Hulk attack animation API smoke test passed' logs/latest.log
+          grep -F 'BetterModel Crawler attack animation API smoke test passed' logs/latest.log
           grep -F 'BetterModel integrated pack smoke test passed' logs/latest.log
           grep -F 'internal-placeholder-images-audited=4, matching-placeholder-pngs=0' logs/latest.log
           python3 - <<'PY'
