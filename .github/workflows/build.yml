@@ -68,10 +68,19 @@ jobs:
                       assert shoe_element["origin"] == leg_group["origin"], f"{path}: {side} boot cube origin must match the leg pivot"
                   if animation == "crawl":
                       crawl_anim = next(a for a in model["animations"] if a["name"] == "crawl")
+                      crawler_elements = {element["name"]: element for element in model["elements"]}
+                      assert not any(name.startswith("crawler_hand_") for name in crawler_elements), "Crawler hands must be part of each single-piece arm, not separate cubes"
                       for side in ("left", "right"):
-                          arm = group_by_name["arm_" + side]["uuid"]
+                          arm_name = "arm_" + side
+                          arm_group = group_by_name[arm_name]
+                          arm = arm_group["uuid"]
                           arm_frames = crawl_anim["animators"][arm]["keyframes"]
                           assert all(abs(float(k["data_points"][0]["x"])) >= 160 for k in arm_frames), f"Crawler {side} arm must rotate forward after the -90 degree prone root"
+                          arm_element = crawler_elements[arm_name]
+                          arm_uuid = arm_element["uuid"]
+                          assert arm_group["children"] == [arm_uuid], f"Crawler {side} arm bone must own exactly one solid arm cube"
+                          assert arm_element["from"][1] == 8 and arm_element["to"][1] == 22, f"Crawler {side} arm must be one uninterrupted shoulder-to-hand rectangle"
+                          assert arm_element["to"][2] - arm_element["from"][2] == 7, f"Crawler {side} arm must retain a solid rectangular cross-section"
                   if animation == "walk":
                       by_name = {e["name"]: e for e in model["elements"]}
                       head_size = [by_name["head"]["to"][i] - by_name["head"]["from"][i] for i in range(3)]
@@ -307,7 +316,7 @@ jobs:
                       ("shoe_left", "shoe_right"),
                   ]
                   if animation == "crawl":
-                      symmetric_pairs.append(("crawler_hand_left", "crawler_hand_right"))
+                      pass
                   else:
                       symmetric_pairs.extend([
                           ("hulk_shoulder_left", "hulk_shoulder_right"),
