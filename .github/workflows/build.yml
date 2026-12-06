@@ -82,7 +82,7 @@ jobs:
                       root = next(group for group in model["groups"] if group["uuid"] == model["outliner"][0]["uuid"])
                       assert root["rotation"] == [-90, 0, 0], "Crawler's custom root geometry must be horizontal; do not rely on vanilla swimming pose"
                       damage = next((a for a in model["animations"] if a["name"] == "damage"), None)
-                      assert damage is not None and damage["loop"] == "once" and abs(damage["length"] - 0.48) < 1e-5, "Crawler must include the 0.48-second one-shot damage flinch"
+                      assert damage is not None and damage["loop"] == "once" and abs(damage["length"] - 0.8) < 1e-5, "Crawler must include the 0.8-second full-body impact recoil and recovery"
                       damage_tracks = {v["name"]: v for v in damage["animators"].values()}
                       assert {"root", "head", "torso", "arm_left", "arm_right", "leg_left", "leg_right"}.issubset(damage_tracks), "Crawler damage flinch must articulate the full body"
                       for bone_name in ("head", "torso", "arm_left", "arm_right"):
@@ -121,8 +121,22 @@ jobs:
                           arm_name = "arm_" + side
                           arm_group = group_by_name[arm_name]
                           arm = arm_group["uuid"]
-                          arm_frames = crawl_anim["animators"][arm]["keyframes"]
-                          assert all(abs(float(k["data_points"][0]["x"])) >= 160 for k in arm_frames), f"Crawler {side} arm must rotate forward after the -90 degree prone root"
+                          expected_rest_rotation = [180, 0, -8 if side == "left" else 8]
+                          assert arm_group["rotation"] == expected_rest_rotation, f"Crawler {side} arm bind pose must rest flat on the ground and splay outward"
+                          for clip_name in ("crawl", "attack", "damage"):
+                              clip = next(a for a in model["animations"] if a["name"] == clip_name)
+                              animator = clip["animators"][arm]
+                              rotation_keys = [k for k in animator["keyframes"] if k["channel"] == "rotation"]
+                              position_keys = [k for k in animator["keyframes"] if k["channel"] == "position"]
+                              assert rotation_keys and rotation_keys[0]["time"] == 0 and [float(rotation_keys[0]["data_points"][0].get(axis, 0)) for axis in ("x","y","z")] == [0,0,0], f"Crawler {side} {clip_name} must begin at the ground-rest bind pose"
+                              assert position_keys and position_keys[0]["time"] == 0 and [float(position_keys[0]["data_points"][0].get(axis, 0)) for axis in ("x","y","z")] == [0,0,0], f"Crawler {side} {clip_name} must start without an arm offset"
+                          arm_animator = crawl_anim["animators"][arm]
+                          arm_frames = arm_animator["keyframes"]
+                          rotation_frames = [k for k in arm_frames if k["channel"] == "rotation"]
+                          position_frames = [k for k in arm_frames if k["channel"] == "position"]
+                          assert len(rotation_frames) >= 8 and abs(float(rotation_frames[-1]["time"]) - crawl_anim["length"]) < 1e-5, f"Crawler {side} crawl needs a full alternating arm stroke"
+                          assert len(position_frames) >= 8 and max(float(k["data_points"][0]["y"]) for k in position_frames) >= 1.7, f"Crawler {side} crawl must reach forward then drag its planted arm back"
+                          assert max(abs(float(k["data_points"][0]["x"])) for k in rotation_frames) <= 6, f"Crawler {side} crawl should keep its arm nearly grounded during the drag"
                           arm_element = crawler_elements[arm_name]
                           arm_uuid = arm_element["uuid"]
                           assert arm_group["children"] == [arm_uuid], f"Crawler {side} arm bone must own exactly one solid arm cube"
@@ -148,6 +162,14 @@ jobs:
                           crawler_arm_uvs[side] = {tuple(arm_element["faces"][face]["uv"]) for face in ("north", "east", "south", "west", "up", "down")}
                           assert len(crawler_arm_uvs[side]) == 6, f"Crawler {side} must map all six faces to unique UV rectangles"
                       assert crawler_arm_uvs["left"].isdisjoint(crawler_arm_uvs["right"]), "Crawler left and right arms must not reuse the same UV islands"
+                      attack_anim = next(a for a in model["animations"] if a["name"] == "attack")
+                      attack_tracks = {v["name"]: v for v in attack_anim["animators"].values()}
+                      right_swipe = [k for k in attack_tracks["arm_right"]["keyframes"] if k["channel"] == "rotation"]
+                      left_swipe = [k for k in attack_tracks["arm_left"]["keyframes"] if k["channel"] == "rotation"]
+                      assert min(float(k["data_points"][0]["z"]) for k in right_swipe) <= -65, "Crawler attack must include a strong inward right-arm ground swipe"
+                      assert max(float(k["data_points"][0]["z"]) for k in left_swipe) >= 50, "Crawler attack must include a delayed left-arm follow-through swipe"
+                      attack_root = {k["channel"]: k for k in attack_tracks["root"]["keyframes"] if k["time"] == 0}
+                      assert attack_anim["length"] >= 1.2 and attack_root["position"]["data_points"][0]["y"] == "0", "Crawler swipe must have a lunge and complete return to rest"
                   if animation == "walk":
                       by_name = {e["name"]: e for e in model["elements"]}
                       head_size = [by_name["head"]["to"][i] - by_name["head"]["from"][i] for i in range(3)]
