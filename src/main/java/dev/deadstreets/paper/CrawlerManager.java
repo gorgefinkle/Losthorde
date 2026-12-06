@@ -1,6 +1,12 @@
 package dev.deadstreets.paper;
 
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.NamespacedKey;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
@@ -8,16 +14,40 @@ import org.bukkit.entity.Player;
 import org.bukkit.entity.Zombie;
 import org.bukkit.persistence.PersistentDataType;
 
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 /** Native Zombie gameplay with an optional horizontal, animated BetterModel visual. */
-final class CrawlerManager {
+final class CrawlerManager implements Listener {
     private final DeadStreetsPlugin plugin;
     private final NamespacedKey crawlerKey;
+    private final Map<UUID, Long> attackCooldowns = new HashMap<>();
 
     CrawlerManager(DeadStreetsPlugin plugin) {
         this.plugin = plugin;
         this.crawlerKey = new NamespacedKey(plugin, "special_infected_crawler_v1");
+        Bukkit.getPluginManager().registerEvents(this, plugin);
+    }
+
+    /** Play the Crawler's lunge/strike one-shot after a real melee hit. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onCrawlerMeleeHit(EntityDamageByEntityEvent event) {
+        if (!(event.getDamager() instanceof Zombie zombie) || !isCrawler(zombie)
+                || event.getFinalDamage() <= 0.0) return;
+        var models = plugin.models();
+        if (models == null) return;
+        long now = System.currentTimeMillis();
+        Long previous = attackCooldowns.get(zombie.getUniqueId());
+        if (previous != null && now - previous < 600L) return;
+        attackCooldowns.put(zombie.getUniqueId(), now);
+        models.playOneShot(zombie, "attack");
+    }
+
+    @EventHandler
+    public void onCrawlerDeath(EntityDeathEvent event) {
+        if (event.getEntity() instanceof Zombie zombie) attackCooldowns.remove(zombie.getUniqueId());
     }
 
     boolean enabled() { return plugin.getConfig().getBoolean("special-infected.crawler.enabled", true); }
