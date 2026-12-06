@@ -389,55 +389,55 @@
       "faces": {
         "north": {
           "uv": [
+            4,
             20,
-            52,
-            24,
-            64
+            8,
+            32
           ],
           "texture": 0
         },
         "east": {
           "uv": [
-            16,
-            52,
+            0,
             20,
-            64
+            4,
+            32
           ],
           "texture": 0
         },
         "south": {
           "uv": [
-            24,
-            52,
-            28,
-            64
+            8,
+            20,
+            12,
+            32
           ],
           "texture": 0
         },
         "west": {
           "uv": [
-            28,
-            52,
-            32,
-            64
+            12,
+            20,
+            16,
+            32
           ],
           "texture": 0
         },
         "up": {
           "uv": [
-            20,
-            48,
-            24,
-            52
+            4,
+            16,
+            8,
+            20
           ],
           "texture": 0
         },
         "down": {
           "uv": [
-            20,
-            60,
-            24,
-            64
+            4,
+            28,
+            8,
+            32
           ],
           "texture": 0
         }
@@ -1473,7 +1473,7 @@
       ],
       "reset": false,
       "shade": true,
-      "mirror_uv": false,
+      "mirror_uv": true,
       "selected": false,
       "visibility": true,
       "autouv": 0,
