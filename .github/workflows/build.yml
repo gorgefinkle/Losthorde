@@ -79,6 +79,7 @@ jobs:
                       crawl_anim = next(a for a in model["animations"] if a["name"] == "crawl")
                       crawler_elements = {element["name"]: element for element in model["elements"]}
                       assert not any(name.startswith("crawler_hand_") for name in crawler_elements), "Crawler hands must be part of each single-piece arm, not separate cubes"
+                      crawler_arm_uvs = {}
                       for side in ("left", "right"):
                           arm_name = "arm_" + side
                           arm_group = group_by_name[arm_name]
@@ -88,8 +89,28 @@ jobs:
                           arm_element = crawler_elements[arm_name]
                           arm_uuid = arm_element["uuid"]
                           assert arm_group["children"] == [arm_uuid], f"Crawler {side} arm bone must own exactly one solid arm cube"
-                          assert arm_element["from"][1] == 8 and arm_element["to"][1] == 22, f"Crawler {side} arm must be one uninterrupted shoulder-to-hand rectangle"
-                          assert arm_element["to"][2] - arm_element["from"][2] == 7, f"Crawler {side} arm must retain a solid rectangular cross-section"
+                          expected_from = [-8.5, 10, -2] if side == "left" else [4.5, 10, -2]
+                          expected_to = [-4.5, 22, 2] if side == "left" else [8.5, 22, 2]
+                          assert arm_element["from"] == expected_from and arm_element["to"] == expected_to, f"Crawler {side} arm must be a constant-width shoulder-to-hand prism"
+                          assert [arm_element["to"][i] - arm_element["from"][i] for i in range(3)] == [4, 12, 4], f"Crawler {side} arm must have an unchanged 4x4 cross-section along its full length"
+                          assert arm_element["origin"] == arm_group["origin"], f"Crawler {side} arm pivot must stay at the shoulder"
+                          expected_faces = {
+                              "left": {
+                                  "north": [36, 52, 40, 64], "east": [32, 52, 36, 64],
+                                  "south": [40, 52, 44, 64], "west": [44, 52, 48, 64],
+                                  "up": [36, 48, 40, 52], "down": [40, 48, 44, 52],
+                              },
+                              "right": {
+                                  "north": [44, 20, 48, 32], "east": [40, 20, 44, 32],
+                                  "south": [48, 20, 52, 32], "west": [52, 20, 56, 32],
+                                  "up": [44, 16, 48, 20], "down": [48, 16, 52, 20],
+                              },
+                          }[side]
+                          for face, uv in expected_faces.items():
+                              assert arm_element["faces"][face]["uv"] == uv, f"Crawler {side} {face} must use its own non-repeated vanilla arm UV"
+                          crawler_arm_uvs[side] = {tuple(arm_element["faces"][face]["uv"]) for face in ("north", "east", "south", "west", "up", "down")}
+                          assert len(crawler_arm_uvs[side]) == 6, f"Crawler {side} must map all six faces to unique UV rectangles"
+                      assert crawler_arm_uvs["left"].isdisjoint(crawler_arm_uvs["right"]), "Crawler left and right arms must not reuse the same UV islands"
                   if animation == "walk":
                       by_name = {e["name"]: e for e in model["elements"]}
                       head_size = [by_name["head"]["to"][i] - by_name["head"]["from"][i] for i in range(3)]
@@ -216,7 +237,7 @@ jobs:
                       "head": [8, 8, 16, 16],
                       "torso": [20, 20, 28, 30] if animation == "walk" else [20, 20, 28, 32],
                       "arm_right": [44, 24, 48, 28] if animation == "walk" else [44, 20, 48, 32],
-                      "arm_left": [44, 24, 48, 28] if animation == "walk" else [44, 20, 48, 32],
+                      "arm_left": [44, 24, 48, 28] if animation == "walk" else [36, 52, 40, 64],
                       "leg_right": [4, 20, 8, 32],
                       "leg_left": [4, 20, 8, 32],
                       "shirt_trim": [20, 36, 28, 39],
@@ -338,7 +359,8 @@ jobs:
                       assert left["to"] == [-right["from"][0], right["to"][1], right["to"][2]], f"{path}: {left_name} bounds must mirror {right_name}"
                       assert left["origin"] == [-right["origin"][0], right["origin"][1], right["origin"][2]], f"{path}: {left_name} pivot must mirror {right_name}"
                       for face in ("north", "east", "south", "west", "up", "down"):
-                          assert left["faces"][face]["uv"] == right["faces"][face]["uv"], f"{path}: {left_name} {face} UV must exactly match {right_name}"
+                          if animation != "crawl":
+                              assert left["faces"][face]["uv"] == right["faces"][face]["uv"], f"{path}: {left_name} {face} UV must exactly match {right_name}"
                           assert left["faces"][face].get("texture", 0) == right["faces"][face].get("texture", 0), f"{path}: {left_name} {face} texture must exactly match {right_name}"
                   for base_name in ("arm", "leg", "shoe"):
                       left_group, right_group = group_by_name[base_name+"_left"], group_by_name[base_name+"_right"]
