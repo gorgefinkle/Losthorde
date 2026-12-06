@@ -40,6 +40,7 @@ final class EvilEyeManager {
     ItemStack createPendant() {
         ItemStack item = new ItemStack(Material.ECHO_SHARD, 1);
         var meta = item.getItemMeta();
+        meta.setItemModel(new NamespacedKey(plugin, "evil_eye_pendant"));
         meta.displayName(Component.text("Evil Eye Pendant", NamedTextColor.DARK_PURPLE));
         meta.lore(List.of(
                 Component.text("A cold eye watches the coming night.", NamedTextColor.GRAY),

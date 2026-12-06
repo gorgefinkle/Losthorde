@@ -43,6 +43,10 @@ final class BetterModelPackHook {
     static final String ZOMBIE_TEXTURE_RESOURCE = "deadstreets:entity/zombie_base";
     static final String ZOMBIE_TEXTURE_PLUGIN_RESOURCE = "bettermodel/zombie_base.png";
     static final String ZOMBIE_TEXTURE_PACK_PATH = "assets/deadstreets/textures/entity/zombie_base.png";
+    static final String EVIL_EYE_TEXTURE_PLUGIN_RESOURCE = "items/evil_eye_pendant.png";
+    static final String EVIL_EYE_TEXTURE_PACK_PATH = "assets/deadstreets/textures/item/evil_eye_pendant.png";
+    static final String EVIL_EYE_ITEM_DEFINITION_PATH = "assets/deadstreets/items/evil_eye_pendant.json";
+    static final String EVIL_EYE_MODEL_PATH = "assets/deadstreets/models/item/evil_eye_pendant.json";
     private static final String ZOMBIE_TEXTURE_SPRITE = "deadstreets:item/zombie";
     private static final String CRAWLER_MODEL = "bettermodel/models/deadstreets_crawler.bbmodel";
     private static final String HULK_MODEL = "bettermodel/models/deadstreets_hulk.bbmodel";
@@ -185,6 +189,19 @@ final class BetterModelPackHook {
                 files.put(ZOMBIE_TEXTURE_PACK_PATH, vanillaZombieTexture);
                 addAsset(assets, ZOMBIE_TEXTURE_PACK_PATH, vanillaZombieTexture);
 
+                // The Evil Eye is a separate item model and texture in our namespace.
+                // Inject it into BetterModel's source pack so it participates in the
+                // ResourcePackManager merge without changing vanilla Echo Shards.
+                byte[] evilEyeTexture = readEvilEyeTexture();
+                byte[] evilEyeItemDefinition = ("{\"model\":{\"type\":\"minecraft:model\",\"model\":\"deadstreets:item/evil_eye_pendant\"}}\n").getBytes(StandardCharsets.UTF_8);
+                byte[] evilEyeModel = ("{\"parent\":\"minecraft:item/generated\",\"textures\":{\"layer0\":\"deadstreets:item/evil_eye_pendant\"}}\n").getBytes(StandardCharsets.UTF_8);
+                files.put(EVIL_EYE_TEXTURE_PACK_PATH, evilEyeTexture);
+                files.put(EVIL_EYE_ITEM_DEFINITION_PATH, evilEyeItemDefinition);
+                files.put(EVIL_EYE_MODEL_PATH, evilEyeModel);
+                addAsset(assets, EVIL_EYE_TEXTURE_PACK_PATH, evilEyeTexture);
+                addAsset(assets, EVIL_EYE_ITEM_DEFINITION_PATH, evilEyeItemDefinition);
+                addAsset(assets, EVIL_EYE_MODEL_PATH, evilEyeModel);
+
                 String atlasPath = "assets/minecraft/atlases/items.json";
                 JsonObject atlas = files.containsKey(atlasPath)
                         ? JsonParser.parseString(new String(files.get(atlasPath), StandardCharsets.UTF_8)).getAsJsonObject()
@@ -240,6 +257,23 @@ final class BetterModelPackHook {
             plugin.getLogger().severe("BetterModel pack injection failed: " + failure.getClass().getSimpleName()
                     + ": " + failure.getMessage());
         }
+    }
+
+    private byte[] readEvilEyeTexture() throws IOException {
+        try (InputStream input = plugin.getResource(EVIL_EYE_TEXTURE_PLUGIN_RESOURCE)) {
+            if (input == null) throw new IOException("Missing bundled Evil Eye pendant texture: " + EVIL_EYE_TEXTURE_PLUGIN_RESOURCE);
+            byte[] bytes = input.readAllBytes();
+            if (!isPng(bytes, 32, 32))
+                throw new IOException("Evil Eye pendant texture must be a valid 32x32 PNG: " + EVIL_EYE_TEXTURE_PLUGIN_RESOURCE);
+            return bytes;
+        }
+    }
+
+    private static boolean isPng(byte[] bytes, int width, int height) {
+        if (bytes == null || bytes.length < 24) return false;
+        byte[] signature = {(byte) 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a};
+        for (int i = 0; i < signature.length; i++) if (bytes[i] != signature[i]) return false;
+        return readPngInt(bytes, 16) == width && readPngInt(bytes, 20) == height;
     }
 
     private byte[] readVanillaZombieBaseTexture() throws IOException {
@@ -404,6 +438,14 @@ final class BetterModelPackHook {
         return List.copyOf(images);
     }
 
+    private static JsonObject readJsonEntry(ZipFile zip, String path) throws IOException {
+        ZipEntry entry = zip.getEntry(path);
+        if (entry == null) throw new IOException("BetterModel pack is missing required item asset: " + path);
+        try (var in = zip.getInputStream(entry)) {
+            return JsonParser.parseString(new String(in.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonObject();
+        }
+    }
+
     private static String modelReference(JsonObject item) {
         if (!item.has("model") || !item.get("model").isJsonObject()) return null;
         JsonElement reference = item.getAsJsonObject("model").get("model");
@@ -465,6 +507,21 @@ final class BetterModelPackHook {
             byte[] expectedBaseSkin = readVanillaZombieBaseTexture();
             if (!Arrays.equals(actualBaseSkin, expectedBaseSkin) || !isPng64x64(actualBaseSkin))
                 throw new IOException("BetterModel pack's vanilla zombie base skin does not match the official 26.2 texture embedded in the plugin JAR.");
+
+            JsonObject eyeItemDefinition = readJsonEntry(zip, EVIL_EYE_ITEM_DEFINITION_PATH);
+            JsonObject eyeModel = readJsonEntry(zip, EVIL_EYE_MODEL_PATH);
+            if (!"minecraft:model".equals(eyeItemDefinition.getAsJsonObject("model").get("type").getAsString())
+                    || !"deadstreets:item/evil_eye_pendant".equals(eyeItemDefinition.getAsJsonObject("model").get("model").getAsString()))
+                throw new IOException("Evil Eye item definition does not reference the dedicated custom model.");
+            if (!"minecraft:item/generated".equals(eyeModel.get("parent").getAsString())
+                    || !"deadstreets:item/evil_eye_pendant".equals(eyeModel.getAsJsonObject("textures").get("layer0").getAsString()))
+                throw new IOException("Evil Eye model does not reference its dedicated texture.");
+            ZipEntry eyeTextureEntry = zip.getEntry(EVIL_EYE_TEXTURE_PACK_PATH);
+            if (eyeTextureEntry == null) throw new IOException("BetterModel pack is missing the Evil Eye custom texture.");
+            byte[] actualEyeTexture;
+            try (var in = zip.getInputStream(eyeTextureEntry)) { actualEyeTexture = in.readAllBytes(); }
+            if (!Arrays.equals(actualEyeTexture, readEvilEyeTexture()) || !isPng(actualEyeTexture, 32, 32))
+                throw new IOException("BetterModel pack Evil Eye texture is absent, altered, or not 32x32.");
 
             ZipEntry oldBlocksAtlas = zip.getEntry("assets/minecraft/atlases/blocks.json");
             if (oldBlocksAtlas != null) {
