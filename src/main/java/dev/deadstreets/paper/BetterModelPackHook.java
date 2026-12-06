@@ -173,11 +173,12 @@ final class BetterModelPackHook {
                     addAsset(assets, modelPath, (model.toString() + "\n").getBytes(StandardCharsets.UTF_8));
                 }
 
-                if (itemPaths.size() != 18 || modelPaths.size() != 18
-                        || matchedPartIds.size() + geometryUvFallbackMatches != 18) {
+                int expectedPartCount = BetterModelPartIdentity.expectedItemIds().size();
+                if (itemPaths.size() != expectedPartCount || modelPaths.size() != expectedPartCount
+                        || matchedPartIds.size() + geometryUvFallbackMatches != expectedPartCount) {
                     Set<String> missing = new HashSet<>(BetterModelPartIdentity.expectedItemIds());
                     missing.removeAll(matchedPartIds);
-                    throw new IOException("Expected all 18 Dead Streets item/model parts; found items="
+                    throw new IOException("Expected all " + expectedPartCount + " Dead Streets item/model parts; found items="
                             + itemPaths.size() + ", models=" + modelPaths.size()
                             + ", stable-identities=" + matchedPartIds.size()
                             + ", geometry-UV-fallbacks=" + geometryUvFallbackMatches
@@ -376,7 +377,7 @@ final class BetterModelPackHook {
             }
         }
         if (!expected.keySet().equals(BetterModelPartIdentity.expectedItemIds()))
-            throw new IOException("Expected all 18 named Dead Streets body parts; found " + expected.size()
+            throw new IOException("Expected all " + BetterModelPartIdentity.expectedItemIds().size() + " named Dead Streets body parts; found " + expected.size()
                     + " identities: " + expected.keySet());
         return expected;
     }
@@ -647,13 +648,14 @@ final class BetterModelPackHook {
                 referencedItems.add(itemPath);
                 referencedModels.add(modelPath);
             }
-            if (referencedItems.size() != 18 || referencedModels.size() != 18
-                    || referencedPartIds.size() + geometryUvFallbackMatches != 18)
+            int expectedPartCount = BetterModelPartIdentity.expectedItemIds().size();
+            if (referencedItems.size() != expectedPartCount || referencedModels.size() != expectedPartCount
+                    || referencedPartIds.size() + geometryUvFallbackMatches != expectedPartCount)
                 throw new IOException("Final BetterModel pack has identified item/model references "
                         + referencedItems.size() + "/" + referencedModels.size()
                         + ", stable-identities=" + referencedPartIds.size()
                         + ", geometry-UV-fallbacks=" + geometryUvFallbackMatches
-                        + ", expected 18/18.");
+                        + ", expected " + expectedPartCount + "/" + expectedPartCount + ".");
             // Do not require distinct UV signatures: mirrored limbs intentionally share the
             // same skin mapping. The exact 18 named item/model references above are authoritative.
             return "items=" + referencedItems.size() + ", models=" + referencedModels.size()
