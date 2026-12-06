@@ -44,7 +44,7 @@ final class EvilEyeManager {
         meta.displayName(Component.text("Evil Eye Pendant", NamedTextColor.DARK_PURPLE));
         meta.lore(List.of(
                 Component.text("A cold eye watches the coming night.", NamedTextColor.GRAY),
-                Component.text("Skips an active or scheduled Blood Moon.", NamedTextColor.RED),
+                Component.text("Skips the next Blood Moon, or ends one already in progress.", NamedTextColor.RED),
                 Component.text("Prevents new hordes from forming for 2 Minecraft days.", NamedTextColor.DARK_PURPLE),
                 Component.text("Cannot be activated while another ward is still active.", NamedTextColor.DARK_GRAY)
         ));
