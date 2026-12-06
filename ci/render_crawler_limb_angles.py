@@ -1,3 +1,4 @@
+# Multi-angle detached-limb previews for the latest r49 crawler model.
 #!/usr/bin/env python3
 """Render four true 3-D camera angles for each one-limb-missing Crawler variant."""
 from __future__ import annotations
