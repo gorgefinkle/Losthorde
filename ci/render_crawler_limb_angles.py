@@ -64,6 +64,10 @@ def save_gif(renderer, animation, hidden_group, bone_group, output: Path, closeu
         ]
         if not bone_points:
             raise RuntimeError(f"No projected points for {bone_group}")
+        # Include the actual torso/hip socket in the crop, not just the free
+        # bone pieces, so the preview makes physical attachment inspectable.
+        socket_screen = renderer.project(closeup_target)
+        bone_points.append(socket_screen)
         min_x = min(point[0] for point in bone_points)
         max_x = max(point[0] for point in bone_points)
         min_y = min(point[1] for point in bone_points)
@@ -110,6 +114,51 @@ def save_gif(renderer, animation, hidden_group, bone_group, output: Path, closeu
     return len(frames), output.stat().st_size
 
 
+
+def save_feet_underside(renderer: CrawlerRenderer, animation, output: Path) -> tuple[int, int]:
+    """Render only both real sole faces from a camera below the feet."""
+    # Root pitch is -90 degrees, so the model-space down-face normals point
+    # toward +Z in render space.
+    set_camera(renderer, [0.0, 0.0, 64.0], [0.0, 0.0, 14.0])
+    times = sample_times(animation, 20)
+    poses = []
+    for time_value in times:
+        faces, projected = renderer.pose_faces(animation, time_value)
+        soles = [
+            face for face in faces
+            if face[3] in {"leg_left", "leg_right"} and face[4] == "down"
+        ]
+        names = {face[3] for face in soles}
+        if names != {"leg_left", "leg_right"}:
+            raise RuntimeError(
+                f"Both vanilla sole faces must be visible; found {sorted(names)}"
+            )
+        poses.append((soles, [point for face in soles for point in face[1]]))
+    all_points = [point for _, points in poses for point in points]
+    min_x = min(point[0] for point in all_points)
+    max_x = max(point[0] for point in all_points)
+    min_y = min(point[1] for point in all_points)
+    max_y = max(point[1] for point in all_points)
+    width = max(1.0, max_x - min_x)
+    height = max(1.0, max_y - min_y)
+    scale = min(300.0 / width, 150.0 / height)
+    centre_x = (min_x + max_x) / 2.0
+    floor_y = 205.0
+    frame_min_y = min_y
+    frames = [renderer.frame(faces, scale, centre_x, frame_min_y, floor_y)
+              for faces, _ in poses]
+    output.parent.mkdir(parents=True, exist_ok=True)
+    frames[0].save(output.with_suffix(".png"))
+    paletted = [frame.convert("P", palette=Image.Palette.ADAPTIVE, colors=256)
+                for frame in frames]
+    durations = [70] * len(frames)
+    paletted[0].save(
+        output, save_all=True, append_images=paletted[1:], duration=durations,
+        loop=0, optimize=False, disposal=2
+    )
+    return len(frames), output.stat().st_size
+
+
 def main() -> None:
     import argparse
 
@@ -134,13 +183,27 @@ def main() -> None:
     if not animation:
         raise SystemExit("Crawler crawl animation is missing")
 
+    # Validate the feet against the vanilla adult-zombie 64x64 UV layout.
+    expected_foot_uvs = {
+        "leg_right": {"down": [4, 28, 8, 32], "up": [4, 16, 8, 20]},
+        "leg_left": {"down": [20, 60, 24, 64], "up": [20, 48, 24, 52]},
+    }
+    for name, expected in expected_foot_uvs.items():
+        element = next(e for e in model["elements"] if e["name"] == name)
+        for face_name, coordinates in expected.items():
+            actual = element["faces"][face_name]["uv"]
+            if actual != coordinates:
+                raise SystemExit(
+                    f"{name}.{face_name} UV mismatch: expected {coordinates}, got {actual}"
+                )
+
     output_dir = Path(args.output_dir)
     manifest = []
     variants = (
-        ("arm_left", "bone_arm_left", [-5.5, 22.0, 0.0], -1.0),
-        ("arm_right", "bone_arm_right", [5.5, 22.0, 0.0], 1.0),
-        ("leg_left", "bone_leg_left", [-2.0, 10.0, 0.0], -1.0),
-        ("leg_right", "bone_leg_right", [2.0, 10.0, 0.0], 1.0),
+        ("arm_left", "bone_arm_left", [-4.5, 22.0, 0.0], -1.0),
+        ("arm_right", "bone_arm_right", [4.5, 22.0, 0.0], 1.0),
+        ("leg_left", "bone_leg_left", [-2.0, 12.5, 0.0], -1.0),
+        ("leg_right", "bone_leg_right", [2.0, 12.5, 0.0], 1.0),
     )
     views = (
         ("Front_Three_Quarter", "front"),
@@ -195,6 +258,22 @@ def main() -> None:
     (output_dir / "manifest.json").write_text(
         json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
     )
+
+    feet_renderer = CrawlerRenderer(model, texture)
+    feet_output = output_dir / "Crawler_Feet_Underside_UV_Check.gif"
+    count, size = save_feet_underside(feet_renderer, animation, feet_output)
+    manifest.append({
+        "file": feet_output.name,
+        "view": "feet_underside_uv_check",
+        "frames": count,
+        "bytes": size,
+        "right_foot_down_uv": [4, 28, 8, 32],
+        "left_foot_down_uv": [20, 60, 24, 64],
+    })
+    (output_dir / "manifest.json").write_text(
+        json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
+    )
+    print(f"Rendered {feet_output.name}: {count} frames, {size} bytes")
 
 
 if __name__ == "__main__":
