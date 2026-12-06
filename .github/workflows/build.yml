@@ -47,7 +47,7 @@ jobs:
               assert struct.unpack(">II", base_skin[16:24]) == (64, 64), "Bundled adult zombie skin must be 64x64"
               for path, animation in [
                   ("bettermodel/models/deadstreets_crawler.bbmodel", "crawl"),
-                  ("bettermodel/models/deadstreets_hulk.bbmodel", "heavy_walk"),
+                  ("bettermodel/models/deadstreets_hulk.bbmodel", "walk"),
               ]:
                   model = json.loads(jar.read(path))
                   assert model["name"] in ("deadstreets_crawler", "deadstreets_hulk")
@@ -72,7 +72,7 @@ jobs:
                           arm = group_by_name["arm_" + side]["uuid"]
                           arm_frames = crawl_anim["animators"][arm]["keyframes"]
                           assert all(abs(float(k["data_points"][0]["x"])) >= 160 for k in arm_frames), f"Crawler {side} arm must rotate forward after the -90 degree prone root"
-                  if animation == "heavy_walk":
+                  if animation == "walk":
                       by_name = {e["name"]: e for e in model["elements"]}
                       head_size = [by_name["head"]["to"][i] - by_name["head"]["from"][i] for i in range(3)]
                       assert all(abs(v - 7.0) < 1e-4 for v in head_size), "Hulk head must remain a compact 7x7x7 cube"
@@ -113,11 +113,14 @@ jobs:
                                   points.append(px + c*(x-px) - s*(y-py))
                           return max(points) if want_max else min(points)
                       for side in ("left", "right"):
-                          arm_part_names = ("arm_" + side, "hulk_shoulder_" + side, "hulk_forearm_" + side)
+                          # Upper-arm and shoulder-cap geometry must overlap the chest slightly;
+                          # a small buried joint prevents the visible floating/disconnected shoulder seam.
+                          arm_part_names = ("arm_" + side, "hulk_shoulder_" + side)
                           if side == "left":
-                              assert all(rotated_x_extreme(by_name[n], torso["from"][1], torso["to"][1], True) <= torso["from"][0] - 0.05 for n in arm_part_names), "Hulk left arm/shoulder intersects torso in the bind pose"
+                              penetrations = [rotated_x_extreme(by_name[n], torso["from"][1], torso["to"][1], True) - torso["from"][0] for n in arm_part_names]
                           else:
-                              assert all(rotated_x_extreme(by_name[n], torso["from"][1], torso["to"][1], False) >= torso["to"][0] + 0.05 for n in arm_part_names), "Hulk right arm/shoulder intersects torso in the bind pose"
+                              penetrations = [torso["to"][0] - rotated_x_extreme(by_name[n], torso["from"][1], torso["to"][1], False) for n in arm_part_names]
+                          assert all(0.15 <= depth <= 1.35 for depth in penetrations), f"Hulk {side} shoulder joint must overlap the torso by a controlled amount: {penetrations}"
                       assert group_by_name["arm_left"]["origin"][0] == -group_by_name["arm_right"]["origin"][0], "Hulk arm pivots must stay mirrored"
                       assert "hulk_neck" not in by_name, "The Hulk torso already joins the head; a separate neck cube creates a duplicate protruding facial block"
                       face_uv = [8, 8, 16, 16]
@@ -125,7 +128,30 @@ jobs:
                       assert by_name["torso"]["to"][0] - by_name["torso"]["from"][0] >= 15, "Hulk torso must be broad rather than vertically stretched"
                       assert by_name["hulk_shoulder_left"]["from"][0] <= -12 and by_name["hulk_shoulder_right"]["to"][0] >= 12, "Hulk silhouette must have massive shoulders"
                       assert by_name["hulk_fist_left"]["to"][1] - by_name["hulk_fist_left"]["from"][1] >= 6, "Hulk fists must be visibly oversized"
-                      gait = next(a for a in model["animations"] if a["name"] == "heavy_walk")
+                      # The torso is the upper-body parent. Head, arms, and shirt trim inherit its hunch.
+                      root_group = group_by_name["root"]
+                      torso_group = group_by_name["torso"]
+                      for child_name in ("head", "arm_left", "arm_right", "shirt_trim"):
+                          assert group_by_name[child_name]["uuid"] in torso_group["children"], f"Hulk {child_name} must inherit torso motion"
+                          assert group_by_name[child_name]["uuid"] not in root_group["children"], f"Hulk {child_name} must not remain detached at the root"
+                      for child_name in ("leg_left", "leg_right"):
+                          assert group_by_name[child_name]["uuid"] in root_group["children"], f"Hulk {child_name} must remain a root-level leg"
+                      # Standard BetterModel animation names enable engine-driven idle/walk/spawn/damage/jump/death.
+                      clips = {a["name"]: a for a in model["animations"]}
+                      expected_clips = {"idle": "loop", "walk": "loop", "spawn": "once", "attack": "once", "damage": "once", "jump": "once", "death": "once"}
+                      assert set(expected_clips).issubset(clips) and "heavy_walk" not in clips, "Hulk must expose the complete named animation suite"
+                      for clip_name, loop_mode in expected_clips.items():
+                          clip = clips[clip_name]
+                          assert clip["loop"] == loop_mode and clip["length"] > 0, f"Hulk {clip_name} must use {loop_mode} playback"
+                          assert clip["animators"], f"Hulk {clip_name} must animate at least one bone"
+                          for animator in clip["animators"].values():
+                              assert animator["name"] in group_by_name, f"Hulk {clip_name} references an unknown bone"
+                              times = [float(k["time"]) for k in animator["keyframes"]]
+                              assert times == sorted(times) and times[0] == 0.0 and abs(times[-1] - clip["length"]) < 1e-4, f"Hulk {clip_name}/{animator['name']} keyframes must cover the full clip"
+                      assert {"head", "torso", "arm_left", "arm_right"}.issubset({a["name"] for a in clips["damage"]["animators"].values()}), "Hulk hurt reaction must animate upper body"
+                      assert "arm_right" in {a["name"] for a in clips["attack"]["animators"].values()}, "Hulk attack must animate the striking arm"
+                      assert group_by_name["shirt_trim"]["uuid"] not in clips["walk"]["animators"], "Shirt trim must inherit torso animation, not be double-rotated"
+                      gait = next(a for a in model["animations"] if a["name"] == "walk")
                       assert group_by_name["shoe_left"]["uuid"] not in gait["animators"], "Hulk feet must inherit leg motion"
                       assert group_by_name["shoe_right"]["uuid"] not in gait["animators"], "Hulk feet must inherit leg motion"
                       # Heavy walk must use a contralateral gait: each arm follows the opposite leg.
@@ -152,16 +178,16 @@ jobs:
                   elements = {element["name"]: element for element in model["elements"]}
                   expected_uvs = {
                       "head": [8, 8, 16, 16],
-                      "torso": [20, 20, 28, 30] if animation == "heavy_walk" else [20, 20, 28, 32],
-                      "arm_right": [44, 24, 48, 28] if animation == "heavy_walk" else [44, 20, 48, 32],
-                      "arm_left": [44, 24, 48, 28] if animation == "heavy_walk" else [44, 20, 48, 32],
+                      "torso": [20, 20, 28, 30] if animation == "walk" else [20, 20, 28, 32],
+                      "arm_right": [44, 24, 48, 28] if animation == "walk" else [44, 20, 48, 32],
+                      "arm_left": [44, 24, 48, 28] if animation == "walk" else [44, 20, 48, 32],
                       "leg_right": [4, 20, 8, 32],
                       "leg_left": [4, 20, 8, 32],
                       "shirt_trim": [20, 36, 28, 39],
                       "shoe_right": [4, 30, 8, 32],
                       "shoe_left": [4, 30, 8, 32],
                   }
-                  if animation == "heavy_walk":
+                  if animation == "walk":
                       expected_uvs.update({
                           "hulk_shoulder_right": [44, 24, 48, 32],
                           "hulk_shoulder_left": [44, 24, 48, 32],
@@ -173,7 +199,7 @@ jobs:
                       })
                   for element_name, uv in expected_uvs.items():
                       assert elements[element_name]["faces"]["north"]["uv"] == uv, f"{path} {element_name} is not mapped to the vanilla zombie atlas"
-                  if animation == "heavy_walk":
+                  if animation == "walk":
                       arm_skin_spans = {
                           "arm_left": (24, 28), "arm_right": (24, 28),
                           "hulk_forearm_left": (26, 30), "hulk_forearm_right": (26, 30),
@@ -322,6 +348,13 @@ jobs:
           assert "isApproaching(px,pz" in sync_waypoints, "Only hordes whose virtual lead is moving toward the viewer may be shown"
           assert "Waypoint.Icon" in waypoint_packets or "Waypoint$Config" in waypoint_packets, "Native waypoint packets must use Minecraft's built-in locator icon config"
           bridge = open("src/main/java/dev/deadstreets/paper/BetterModelBridge.java", encoding="utf-8").read()
+          hulk_manager = open("src/main/java/dev/deadstreets/paper/HulkManager.java", encoding="utf-8").read()
+          plugin = open("src/main/java/dev/deadstreets/paper/DeadStreetsPlugin.java", encoding="utf-8").read()
+          assert "boolean playOneShot(Zombie zombie, String animation)" in bridge and '"PLAY_ONCE"' in bridge, "BetterModel bridge must support one-shot action animations"
+          assert 'animate", String.class, modifierClass' in bridge, "One-shot action must use the BetterModel animation modifier API"
+          assert 'attach(zombie, "deadstreets_hulk", null)' in hulk_manager and "heavy_walk" not in hulk_manager, "Hulk must use BetterModel's automatic idle and locomotion state animations"
+          assert 'models.playOneShot(zombie, "attack")' in plugin, "Hulk melee hits must trigger the custom attack animation"
+          assert "onHulkMeleeHit" in plugin and "hulkAttackCooldowns" in plugin, "Hulk attack animation needs a per-entity repeat guard"
           stack = open("src/main/java/dev/deadstreets/paper/ResourcePackStackBridge.java", encoding="utf-8").read()
           crawler = open("src/main/java/dev/deadstreets/paper/CrawlerManager.java", encoding="utf-8").read()
           assert "registerLocalResourcePack" in stack and '"BetterModel/build.zip"' in stack, "RSPM must merge the live BetterModel build, not a stale CI copy"
