@@ -74,6 +74,19 @@ jobs:
                           assert all(abs(float(k["data_points"][0]["x"])) >= 160 for k in arm_frames), f"Crawler {side} arm must rotate forward after the -90 degree prone root"
                   if animation == "heavy_walk":
                       by_name = {e["name"]: e for e in model["elements"]}
+                      head_size = [by_name["head"]["to"][i] - by_name["head"]["from"][i] for i in range(3)]
+                      assert all(abs(v - 7.0) < 1e-4 for v in head_size), "Hulk head must remain a compact 7x7x7 cube"
+                      expected_depths = {
+                          "arm_left": 6.955, "arm_right": 6.955,
+                          "hulk_shoulder_left": 8.501, "hulk_shoulder_right": 8.501,
+                          "hulk_forearm_left": 8.501, "hulk_forearm_right": 8.501,
+                          "hulk_fist_left": 10.047, "hulk_fist_right": 10.047,
+                          "leg_left": 7.210, "leg_right": 7.210,
+                          "shoe_left": 10.047, "shoe_right": 10.047,
+                      }
+                      for part, expected in expected_depths.items():
+                          depth = by_name[part]["to"][2] - by_name[part]["from"][2]
+                          assert abs(depth - expected) < 0.015, f"Hulk {part} depth is not at the slimmed proportion"
                       head_dims = [by_name["head"]["to"][i] - by_name["head"]["from"][i] for i in range(3)]
                       assert max(head_dims) - min(head_dims) < 1e-4, "Hulk head must remain a compact square cube"
                       expected_depths = {
