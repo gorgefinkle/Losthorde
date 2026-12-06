@@ -165,8 +165,9 @@ jobs:
                       assert abs(float(group_by_name["root"]["origin"][1]) - 16.4926731751) < 0.02, "Hulk death root should rotate around the rig's natural center"
                       death_root_rotation = [k for k in death_tracks["root"]["keyframes"] if k["channel"] == "rotation"]
                       death_root_position = [k for k in death_tracks["root"]["keyframes"] if k["channel"] == "position"]
-                      assert float(death_root_rotation[-1]["data_points"][0]["x"]) >= 85, "Hulk death must finish lying backward on its back"
-                      assert len(death_root_position) >= 25 and float(death_root_position[0]["data_points"][0]["y"]) == 0 and float(death_root_position[-1]["data_points"][0]["y"]) <= -11, "Hulk death must smoothly lower the rotated rig onto the floor"
+                      assert abs(float(death_root_rotation[-1]["data_points"][0]["x"]) - 90) < 0.5, "Hulk death must finish settled flat on its back"
+                      assert len(death_root_position) >= 70 and float(death_root_position[0]["data_points"][0]["y"]) == 0 and float(death_root_position[-1]["data_points"][0]["y"]) <= -9, "Hulk death must use dense floor-support keys and settle the articulated rig onto the ground"
+                      assert {"root", "torso", "head", "arm_left", "arm_right", "leg_left", "leg_right"}.issubset(death_tracks), "Hulk death must articulate hips, upper body, head, arms, and legs"
                       assert group_by_name["shirt_trim"]["uuid"] not in clips["walk"]["animators"], "Shirt trim must inherit torso animation, not be double-rotated"
                       gait = next(a for a in model["animations"] if a["name"] == "walk")
                       assert group_by_name["shoe_left"]["uuid"] not in gait["animators"], "Hulk feet must inherit leg motion"
@@ -427,6 +428,8 @@ jobs:
           assert 'path.contains("deadstreets_")' not in pack_hook and 'itemPath.contains("deadstreets_")' not in pack_hook, "Do not use fuzzy path substring matching for model identity"
           print("Packaging check passed: optional BetterModel integration, forward-reaching horizontal Crawler, broad brute Hulk model with leg-linked feet, official vanilla 26.2 base skin embedded and namespaced, UV-matched item-atlas sprite, both model assets and targeted identity display are present.")
           PY
+      - name: Audit weighted Hulk death animation
+        run: python3 ci/audit_hulk_death.py src/main/resources/bettermodel/models/deadstreets_hulk.bbmodel
       - name: Download Paper 26.2
         run: |
           curl -fsSL -H 'User-Agent: Losthorde-R18-Smoke/1.0' \
