@@ -564,54 +564,54 @@
         "north": {
           "uv": [
             20,
-            36,
+            30,
             28,
-            39
+            32
           ],
           "texture": 0
         },
         "east": {
           "uv": [
             16,
-            36,
+            30,
             20,
-            39
+            32
           ],
           "texture": 0
         },
         "south": {
           "uv": [
             28,
-            36,
+            30,
             32,
-            39
+            32
           ],
           "texture": 0
         },
         "west": {
           "uv": [
             32,
+            30,
             36,
-            36,
-            39
+            32
           ],
           "texture": 0
         },
         "up": {
           "uv": [
             20,
-            32,
+            16,
             28,
-            36
+            20
           ],
           "texture": 0
         },
         "down": {
           "uv": [
             28,
+            16,
             32,
-            32,
-            36
+            20
           ],
           "texture": 0
         }
@@ -1539,14 +1539,14 @@
       "export": true,
       "locked": false,
       "origin": [
-        -4,
-        20.5,
+        -5.5,
+        22,
         0
       ],
       "rotation": [
+        180,
         0,
-        0,
-        -90
+        -8
       ],
       "color": 1,
       "children": [
@@ -1567,14 +1567,14 @@
       "export": true,
       "locked": false,
       "origin": [
-        4,
-        20.5,
+        5.5,
+        22,
         0
       ],
       "rotation": [
+        180,
         0,
-        0,
-        90
+        8
       ],
       "color": 1,
       "children": [
