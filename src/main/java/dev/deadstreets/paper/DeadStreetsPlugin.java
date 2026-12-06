@@ -28,6 +28,8 @@ import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.event.world.EntitiesUnloadEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.entity.EntityPickupItemEvent;
+import io.papermc.paper.event.entity.EntityEquipmentChangedEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
@@ -42,6 +44,7 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Enemy;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockDispenseArmorEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -195,6 +198,26 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
             hulks.prepareTest(hulk);
             if (!hulk.isAdult()) throw new IllegalStateException("Hulk must be an adult zombie before applying its three-block scale");
 
+            double expectedAttack = Math.max(4.0, Math.min(40.0,
+                    getConfig().getDouble("special-infected.hulk.attack-damage", 16.0)));
+            var attack = hulk.getAttribute(org.bukkit.attribute.Attribute.ATTACK_DAMAGE);
+            if (attack == null || Math.abs(attack.getBaseValue() - expectedAttack) > 0.001) {
+                throw new IllegalStateException("Hulk attack damage is not the configured high-damage value: "
+                        + (attack == null ? "missing" : attack.getBaseValue()) + " (expected " + expectedAttack + ")");
+            }
+            if (hulk.getCanPickupItems() || hulks.hasEquipment(hulk)) {
+                throw new IllegalStateException("Hulk must not pick up or retain weapons/armor");
+            }
+            // Simulate another plugin or an admin assigning gear after spawn; the Hulk rule
+            // must immediately strip every occupied slot rather than merely hiding its model.
+            var hulkEquipment = hulk.getEquipment();
+            hulkEquipment.setHelmet(new org.bukkit.inventory.ItemStack(org.bukkit.Material.IRON_HELMET));
+            hulkEquipment.setItemInMainHand(new org.bukkit.inventory.ItemStack(org.bukkit.Material.DIAMOND_SWORD));
+            hulks.enforceNoEquipment(hulk);
+            if (hulks.hasEquipment(hulk)) {
+                throw new IllegalStateException("Hulk gear-enforcement smoke test left equipment on the entity");
+            }
+
             var scale = hulk.getAttribute(org.bukkit.attribute.Attribute.SCALE);
             if (scale == null || Math.abs(scale.getBaseValue() - 1.53846) > 0.001) {
                 throw new IllegalStateException("Hulk native scale is not the three-block target: "
@@ -320,6 +343,30 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
         double chance=Math.max(0.0,Math.min(1.0,getConfig().getDouble("vanilla-mobs.natural-spawn-chance."+key,0.15)));
         return chance>=1.0 || (chance>0.0 && ThreadLocalRandom.current().nextDouble()<chance);
     }
+    /** A dispenser must never equip armor onto a Hulk. */
+    @EventHandler(priority=EventPriority.HIGHEST, ignoreCancelled=true)
+    public void onHulkArmorDispense(BlockDispenseArmorEvent event) {
+        if (hulks != null && event.getTargetEntity() instanceof Zombie zombie && hulks.isHulk(zombie)) {
+            event.setCancelled(true);
+        }
+    }
+
+    /** Hulks cannot pick up dropped weapons or armor, even if another plugin toggles pickup. */
+    @EventHandler(priority=EventPriority.HIGHEST, ignoreCancelled=true)
+    public void onHulkItemPickup(EntityPickupItemEvent event) {
+        if (hulks != null && event.getEntity() instanceof Zombie zombie && hulks.isHulk(zombie)) {
+            event.setCancelled(true);
+        }
+    }
+
+    /** Paper reports equipment changes after they have been applied; strip any late gear assignment. */
+    @EventHandler(priority=EventPriority.HIGHEST)
+    public void onHulkEquipmentChanged(EntityEquipmentChangedEvent event) {
+        if (hulks != null && event.getEntity() instanceof Zombie zombie && hulks.isHulk(zombie)) {
+            hulks.enforceNoEquipment(zombie);
+        }
+    }
+
     @EventHandler public void onCombust(EntityCombustEvent event) {
         // Only stop ignition from ambient/daylight causes; lava and entity-ignition remain valid.
         if (event instanceof EntityCombustByBlockEvent || event instanceof EntityCombustByEntityEvent) return;
