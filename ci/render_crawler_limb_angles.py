@@ -201,8 +201,12 @@ def main() -> None:
     for side in ("left", "right"):
         arm_group = model_groups["arm_" + side]
         bone_group = model_groups["bone_arm_" + side]
-        if bone_group.get("origin") != arm_group.get("origin") or bone_group.get("rotation") != arm_group.get("rotation"):
-            raise SystemExit(f"bone_arm_{side} must stay at the original stationary arm socket")
+        arm_element = next(e for e in model["elements"] if e["name"] == "arm_" + side)
+        if (bone_group.get("origin")[0] != arm_group.get("origin")[0]
+                or bone_group.get("origin")[2] != arm_group.get("origin")[2]
+                or not (arm_element["from"][1] < bone_group.get("origin")[1] < arm_element["to"][1])
+                or bone_group.get("rotation") != arm_group.get("rotation")):
+            raise SystemExit(f"bone_arm_{side} must stay within the original stationary arm attachment seam")
         if bone_group["uuid"] not in model_groups["torso"]["children"]:
             raise SystemExit(f"bone_arm_{side} must inherit torso movement only")
         for clip in model["animations"]:
@@ -268,8 +272,8 @@ def main() -> None:
     output_dir = Path(args.output_dir)
     manifest = []
     variants = (
-        ("arm_left", "bone_arm_left", [-5.5, 22.0, 0.0], -1.0),
-        ("arm_right", "bone_arm_right", [5.5, 22.0, 0.0], 1.0),
+        ("arm_left", "bone_arm_left", [-5.5, 16.0, 0.0], -1.0),
+        ("arm_right", "bone_arm_right", [5.5, 16.0, 0.0], 1.0),
         ("leg_left", "bone_leg_left", [-2.0, 13.5, 0.0], -1.0),
         ("leg_right", "bone_leg_right", [2.0, 13.5, 0.0], 1.0),
     )
