@@ -40,10 +40,7 @@ jobs:
             --output-dir preview/crawler
       - name: Render intact and all 15 Crawler limb-loss variants
         run: |
-          .preview-venv/bin/python ci/render_crawler_variants.py \\
-            --model src/main/resources/bettermodel/models/deadstreets_crawler.bbmodel \\
-            --texture src/main/resources/bettermodel/zombie_base.png \\
-            --output preview/crawler/Crawler_Limb_Loss_Variants.png
+          .preview-venv/bin/python ci/render_crawler_variants.py --model src/main/resources/bettermodel/models/deadstreets_crawler.bbmodel --texture src/main/resources/bettermodel/zombie_base.png --output preview/crawler/Crawler_Limb_Loss_Variants.png
       - name: Upload Crawler animation GIF previews
         uses: actions/upload-artifact@v4
         with:
