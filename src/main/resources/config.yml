@@ -21,6 +21,13 @@ blood-moon:
   group-min-population: 100
   group-max-population: 180
 
+# Single server-wide use at a time; duration is measured in Minecraft world ticks.
+# The internal clock values are written automatically when a pendant is activated.
+evil-eye:
+  duration-days: 2
+  clock-world: ""
+  expires-at-world-time: 0
+
 scragglers:
   enabled: true
   assignment-chance: 0.12
@@ -198,8 +205,10 @@ special-infected:
         strength-i-long: {chance: 0.10, min: 1, max: 1}
         strength-ii: {chance: 0.05, min: 1, max: 1}
 
-      # The only custom Hulk drop. A uniquely tagged tripwire hook named Rusted Key.
+      # Custom drops use unique persistent tags, not display-name matching.
       rusted-key: {chance: 0.005}
+      # Provisional starting rate for the Evil Eye Pendant; this chance is still open for approval.
+      evil-eye-pendant: {chance: 0.005}
 
       # A tough special infected should provide a meaningful XP reward.
       experience: {min: 20, max: 30}
