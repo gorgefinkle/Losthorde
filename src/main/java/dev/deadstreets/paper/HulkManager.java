@@ -4,6 +4,10 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.PotionMeta;
+import org.bukkit.potion.PotionType;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.NamespacedKey;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
@@ -13,7 +17,8 @@ import org.bukkit.persistence.PersistentDataType;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
+import java.util.function.DoubleSupplier;
+import java.util.function.IntBinaryOperator;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
@@ -23,12 +28,14 @@ import java.util.concurrent.ThreadLocalRandom;
 final class HulkManager {
     private final DeadStreetsPlugin plugin;
     private final NamespacedKey hulkKey;
+    private final NamespacedKey rustedKeyItemKey;
     private static final double THREE_BLOCK_SCALE = 1.53846; // 1.95-block zombie -> ~3.0 blocks
     private long assigned;
 
     HulkManager(DeadStreetsPlugin plugin) {
         this.plugin = plugin;
         this.hulkKey = new NamespacedKey(plugin, "special_infected_hulk_v1");
+        this.rustedKeyItemKey = new NamespacedKey(plugin, "rusted_key_v1");
     }
 
     boolean enabled() { return plugin.getConfig().getBoolean("special-infected.hulk.enabled", true); }
@@ -103,74 +110,141 @@ final class HulkManager {
     }
 
     /**
-     * The Hulk's death payout: a substantial amount of infected tissue, a small
-     * quantity of bone, and one weighted practical salvage item.
+     * The Hulk's approved vanilla loot, plus the one explicitly approved custom item:
+     * a uniquely tagged Rusted Key. Each optional drop is an independent roll.
      */
     List<ItemStack> createLoot() {
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        return createLoot(random::nextDouble, (min, max) ->
+                min == max ? min : random.nextInt(min, max + 1));
+    }
+
+    /** Injectable rolls keep the entire loot table testable without statistical flakiness. */
+    List<ItemStack> createLoot(DoubleSupplier chanceRoll, IntBinaryOperator amountRoll) {
         var config = plugin.getConfig();
         List<ItemStack> drops = new ArrayList<>();
 
-        int fleshMin = boundedInt(config.getInt("special-infected.hulk.drops.rotten-flesh.min", 8), 0, 64);
-        int fleshMax = boundedInt(config.getInt("special-infected.hulk.drops.rotten-flesh.max", 19), fleshMin, 64);
-        int flesh = roll(fleshMin, fleshMax);
-        if (flesh > 0) drops.add(new ItemStack(Material.ROTTEN_FLESH, flesh));
+        int fleshMin = configuredAmount(config.getInt("special-infected.hulk.drops.rotten-flesh.min", 8), 8, 0, 64);
+        int fleshMax = configuredAmount(config.getInt("special-infected.hulk.drops.rotten-flesh.max", 19), 19, fleshMin, 64);
+        drops.add(new ItemStack(Material.ROTTEN_FLESH, roll(fleshMin, fleshMax, amountRoll)));
 
-        int boneMin = boundedInt(config.getInt("special-infected.hulk.drops.bones.min", 1), 0, 2);
-        int boneMax = boundedInt(config.getInt("special-infected.hulk.drops.bones.max", 2), boneMin, 2);
-        int bones = roll(boneMin, boneMax);
-        if (bones > 0) drops.add(new ItemStack(Material.BONE, bones));
+        int boneMin = configuredAmount(config.getInt("special-infected.hulk.drops.bones.min", 1), 1, 1, 2);
+        int boneMax = configuredAmount(config.getInt("special-infected.hulk.drops.bones.max", 2), 2, boneMin, 2);
+        drops.add(new ItemStack(Material.BONE, roll(boneMin, boneMax, amountRoll)));
 
-        // Independent salvage odds: a Hulk can drop multiple practical materials.
-        for (Map<?, ?> entry : salvageEntries()) {
-            Object rawChance = entry.get("chance");
-            double chance = rawChance instanceof Number n ? Math.max(0.0, Math.min(1.0, n.doubleValue())) : 0.0;
-            if (ThreadLocalRandom.current().nextDouble() >= chance) continue;
+        addMaterialRoll(drops, chanceRoll, amountRoll,
+                "special-infected.hulk.drops.leather", Material.LEATHER, 0.20, 1, 6);
+        addMaterialRoll(drops, chanceRoll, amountRoll,
+                "special-infected.hulk.drops.slimeballs", Material.SLIME_BALL, 0.15, 1, 2);
 
-            Object rawItem = entry.get("item");
-            Material material = rawItem == null ? null : Material.matchMaterial(rawItem.toString());
-            if (material == null || material.isAir()) continue;
-            Object rawMin = entry.get("min"), rawMax = entry.get("max");
-            int min = rawMin instanceof Number n ? boundedInt(n.intValue(), 1, 64) : 1;
-            int max = rawMax instanceof Number n ? boundedInt(n.intValue(), min, 64) : min;
-            drops.add(new ItemStack(material, roll(min, max)));
-        }
+        // Splash Instant Health I: 20%, 1-2 separate potions.
+        addPotionRoll(drops, chanceRoll, amountRoll,
+                "special-infected.hulk.drops.potions.splash-healing-i",
+                Material.SPLASH_POTION, PotionType.HEALING, 0.20, 1, 2);
+        // Splash Instant Health II: 10%, one potion.
+        addPotionRoll(drops, chanceRoll, amountRoll,
+                "special-infected.hulk.drops.potions.splash-healing-ii",
+                Material.SPLASH_POTION, PotionType.STRONG_HEALING, 0.10, 1, 1);
+        // Drinkable Strength I (3:00): 20%, 1-2 separate potions.
+        addPotionRoll(drops, chanceRoll, amountRoll,
+                "special-infected.hulk.drops.potions.strength-i",
+                Material.POTION, PotionType.STRENGTH, 0.20, 1, 2);
+        // Drinkable Strength I (8:00): 10%, one potion.
+        addPotionRoll(drops, chanceRoll, amountRoll,
+                "special-infected.hulk.drops.potions.strength-i-long",
+                Material.POTION, PotionType.LONG_STRENGTH, 0.10, 1, 1);
+        // Drinkable Strength II (1:30): 5%, one potion.
+        addPotionRoll(drops, chanceRoll, amountRoll,
+                "special-infected.hulk.drops.potions.strength-ii",
+                Material.POTION, PotionType.STRONG_STRENGTH, 0.05, 1, 1);
+
+        double keyChance = clamp(config.getDouble("special-infected.hulk.drops.rusted-key.chance", 0.005), 0.0, 1.0);
+        if (chanceRoll.getAsDouble() < keyChance) drops.add(createRustedKey());
         return drops;
     }
 
-    /** New loot defaults are also applied on upgraded servers whose old config lacks this section. */
-    List<Map<?, ?>> salvageEntries() {
-        List<Map<?, ?>> configured = plugin.getConfig().getMapList("special-infected.hulk.drops.salvage");
-        if (!configured.isEmpty()) return configured;
-        return List.of(
-                Map.of("item", "COAL", "chance", 0.35, "min", 2, "max", 5),
-                Map.of("item", "COPPER_INGOT", "chance", 0.25, "min", 1, "max", 3),
-                Map.of("item", "LEATHER", "chance", 0.20, "min", 2, "max", 4),
-                Map.of("item", "STRING", "chance", 0.20, "min", 2, "max", 5),
-                Map.of("item", "IRON_INGOT", "chance", 0.15, "min", 1, "max", 2),
-                Map.of("item", "GUNPOWDER", "chance", 0.10, "min", 1, "max", 2),
-                Map.of("item", "REDSTONE", "chance", 0.08, "min", 1, "max", 3),
-                Map.of("item", "GOLD_NUGGET", "chance", 0.04, "min", 1, "max", 2),
-                Map.of("item", "FLINT", "chance", 0.10, "min", 1, "max", 2)
-        );
+    private void addMaterialRoll(List<ItemStack> drops, DoubleSupplier chanceRoll,
+                                 IntBinaryOperator amountRoll, String path, Material material,
+                                 double defaultChance, int defaultMin, int defaultMax) {
+        var config = plugin.getConfig();
+        double chance = clamp(config.getDouble(path + ".chance", defaultChance), 0.0, 1.0);
+        if (chanceRoll.getAsDouble() >= chance) return;
+
+        int min = configuredAmount(config.getInt(path + ".min", defaultMin), defaultMin, 1, 64);
+        int max = configuredAmount(config.getInt(path + ".max", defaultMax), defaultMax, min, 64);
+        drops.add(new ItemStack(material, roll(min, max, amountRoll)));
+    }
+
+    private void addPotionRoll(List<ItemStack> drops, DoubleSupplier chanceRoll,
+                               IntBinaryOperator amountRoll, String path, Material container,
+                               PotionType potionType, double defaultChance, int defaultMin, int defaultMax) {
+        var config = plugin.getConfig();
+        double chance = clamp(config.getDouble(path + ".chance", defaultChance), 0.0, 1.0);
+        if (chanceRoll.getAsDouble() >= chance) return;
+
+        int min = configuredAmount(config.getInt(path + ".min", defaultMin), defaultMin, 1, 16);
+        int max = configuredAmount(config.getInt(path + ".max", defaultMax), defaultMax, min, 16);
+        int amount = roll(min, max, amountRoll);
+
+        // Potions are non-stackable. Emit separate one-item drops rather than illegal stacks.
+        for (int i = 0; i < amount; i++) drops.add(createPotion(container, potionType));
+    }
+
+    private ItemStack createPotion(Material container, PotionType potionType) {
+        ItemStack item = new ItemStack(container, 1);
+        if (!(item.getItemMeta() instanceof PotionMeta meta)) {
+            throw new IllegalStateException("Paper did not provide PotionMeta for " + container);
+        }
+        meta.setBasePotionType(potionType);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private ItemStack createRustedKey() {
+        ItemStack item = new ItemStack(Material.TRIPWIRE_HOOK, 1);
+        var meta = item.getItemMeta();
+        meta.displayName(Component.text("Rusted Key", NamedTextColor.GRAY));
+        meta.getPersistentDataContainer().set(rustedKeyItemKey, PersistentDataType.BYTE, (byte) 1);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    boolean isRustedKey(ItemStack item) {
+        if (item == null || item.getType() != Material.TRIPWIRE_HOOK || !item.hasItemMeta()) return false;
+        return item.getItemMeta().getPersistentDataContainer().has(rustedKeyItemKey, PersistentDataType.BYTE);
+    }
+
+    int experienceDrop() {
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        return experienceDrop((min, max) -> min == max ? min : random.nextInt(min, max + 1));
+    }
+
+    int experienceDrop(IntBinaryOperator amountRoll) {
+        var config = plugin.getConfig();
+        int min = configuredAmount(config.getInt("special-infected.hulk.drops.experience.min", 20), 20, 0, 1000);
+        int max = configuredAmount(config.getInt("special-infected.hulk.drops.experience.max", 30), 30, min, 1000);
+        return roll(min, max, amountRoll);
     }
 
     void applyDrops(EntityDeathEvent event) {
         if (!(event.getEntity() instanceof Zombie zombie) || !isHulk(zombie)) return;
-        // Replace only the vanilla zombie loot entries; unrelated drops from other plugins remain.
+        // Replace vanilla zombie loot while retaining unrelated items added by other plugins.
         event.getDrops().removeIf(item -> item.getType() == Material.ROTTEN_FLESH
                 || item.getType() == Material.BONE
                 || item.getType() == Material.IRON_INGOT
                 || item.getType() == Material.CARROT
                 || item.getType() == Material.POTATO);
         event.getDrops().addAll(createLoot());
+        event.setDroppedExp(experienceDrop());
     }
 
-    private static int roll(int min, int max) {
-        return min == max ? min : ThreadLocalRandom.current().nextInt(min, max + 1);
+    private static int roll(int min, int max, IntBinaryOperator amountRoll) {
+        return min == max ? min : boundedInt(amountRoll.applyAsInt(min, max), min, max);
     }
 
-    private static int boundedInt(int value, int min, int max) {
-        return Math.max(min, Math.min(max, value));
+    private static int configuredAmount(int value, int fallback, int min, int max) {
+        int selected = value < min || value > max ? fallback : value;
+        return Math.max(min, Math.min(max, selected));
     }
 
     boolean hasEquipment(Zombie zombie) {
