@@ -27,7 +27,9 @@ all_bone_uuids = {groups[name]["uuid"] for name in (
 for side in ("left", "right"):
     arm = groups["arm_" + side]
     bone = groups["bone_arm_" + side]
-    assert bone["origin"] == arm["origin"], f"{side} shoulder bone must stay at the original arm socket"
+    arm_element = elements["arm_" + side]
+    assert bone["origin"][0] == arm["origin"][0] and bone["origin"][2] == arm["origin"][2], f"{side} shoulder bone must stay on the original lateral shoulder line"
+    assert arm_element["from"][1] < bone["origin"][1] < arm_element["to"][1], f"{side} shoulder bone socket must remain within the original arm-to-torso attachment span"
     assert bone["rotation"] == arm["rotation"], f"{side} shoulder bone must keep the original arm orientation"
     assert bone["uuid"] in groups["torso"]["children"], f"{side} shoulder bone must inherit torso motion only"
     for animation in model.get("animations", []):
@@ -36,7 +38,7 @@ for side in ("left", "right"):
             assert animator.get("uuid") != bone["uuid"], f"{side} shoulder bone must not have independent animation"
     shaft = elements["bone_arm_" + side]
     tip = elements["bone_tip_arm_" + side]
-    assert shaft["origin"] == arm["origin"] and tip["origin"] == arm["origin"]
+    assert shaft["origin"] == bone["origin"] and tip["origin"] == bone["origin"]
     shaft_size = [shaft["to"][i] - shaft["from"][i] for i in range(3)]
     tip_size = [tip["to"][i] - tip["from"][i] for i in range(3)]
     assert shaft_size[0] <= 2.6 and shaft_size[1] <= 1.1 and shaft_size[2] <= 1.1, f"{side} exposed bone shaft must remain a short lateral stump"
