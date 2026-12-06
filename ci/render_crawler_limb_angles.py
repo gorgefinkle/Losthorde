@@ -186,8 +186,11 @@ def main() -> None:
     # Validate the feet against the vanilla adult-zombie 64x64 UV layout.
     expected_foot_uvs = {
         "leg_right": {"down": [4, 28, 8, 32], "up": [4, 16, 8, 20]},
-        "leg_left": {"down": [20, 60, 24, 64], "up": [20, 48, 24, 52]},
+        "leg_left": {"down": [4, 28, 8, 32], "up": [4, 16, 8, 20]},
     }
+    left_leg_group = next(g for g in model["groups"] if g["name"] == "leg_left")
+    if left_leg_group.get("mirror_uv") is not True:
+        raise SystemExit("left leg must mirror the vanilla zombie leg UV atlas")
     for name, expected in expected_foot_uvs.items():
         element = next(e for e in model["elements"] if e["name"] == name)
         for face_name, coordinates in expected.items():
@@ -268,7 +271,8 @@ def main() -> None:
         "frames": count,
         "bytes": size,
         "right_foot_down_uv": [4, 28, 8, 32],
-        "left_foot_down_uv": [20, 60, 24, 64],
+        "left_foot_down_uv": [4, 28, 8, 32],
+        "left_leg_mirror_uv": True,
     })
     (output_dir / "manifest.json").write_text(
         json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
