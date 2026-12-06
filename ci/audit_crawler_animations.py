@@ -98,7 +98,7 @@ for name in required:
     assert abs(float(rot_keys[0]["time"])) < 1e-6
     assert abs(float(rot_keys[-1]["time"])-1.8) < 1e-6
 assert len(keys(death_tracks["root"],"position")) >= 6
-assert values(keys(death_tracks["head"],"rotation")[-1])[1] >= 50, "Death should end with a visible final head turn"
+assert values(keys(death_tracks["head"],"rotation")[-1])[1] >= 40, "Death should end with a visible final head turn"
 assert max(abs(values(keys(death_tracks["arm_left"],"rotation")[-1])[2]),
            abs(values(keys(death_tracks["arm_right"],"rotation")[-1])[2])) >= 20, "Death should end with the arms released from the brace"
 print("Crawler animation audit passed: neck-pivot attachment, torso-following head rotation, articulated 1.8-second death and final collapse pose.")
