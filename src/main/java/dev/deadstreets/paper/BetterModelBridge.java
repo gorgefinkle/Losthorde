@@ -72,6 +72,7 @@ final class BetterModelBridge {
                             plugin.getLogger().info("BetterModel integrated texture-pack audit passed: " + report);
                             if (Boolean.getBoolean("deadstreets.bettermodel-smoke")) {
                                 plugin.runHulkActionSmokeTest();
+                                plugin.runCrawlerActionSmokeTest();
                                 plugin.getLogger().info("BetterModel integrated pack smoke test passed: " + report);
                             }
                             plugin.getLogger().info("BetterModel model assets and the bundled vanilla adult-zombie base skin are integrated; Crawler/Hulk geometry and animations remain custom.");
