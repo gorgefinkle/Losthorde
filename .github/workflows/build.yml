@@ -25,14 +25,14 @@ jobs:
       - name: Extract official Minecraft 26.2 adult zombie skin for custom infected models
         run: bash ci/extract_vanilla_zombie_texture.sh
       - name: Build Paper plugin
-        run: mvn -B -ntp -DskipTests clean package
+        run: mvn -B -ntp -DskipTests package
       - name: Verify optional BetterModel integration and packaged Blockbench assets
         run: |
           python3 - <<'PY'
           import re, json, base64, struct
           from zipfile import ZipFile
 
-          jar_path = "target/DeadStreets_R40.jar"
+          jar_path = "target/DeadStreets_R41.jar"
           with ZipFile(jar_path) as jar:
               names = jar.namelist()
               descriptor = jar.read("plugin.yml").decode("utf-8")
@@ -74,6 +74,54 @@ jobs:
                           assert all(abs(float(k["data_points"][0]["x"])) >= 160 for k in arm_frames), f"Crawler {side} arm must rotate forward after the -90 degree prone root"
                   if animation == "heavy_walk":
                       by_name = {e["name"]: e for e in model["elements"]}
+                      head_size = [by_name["head"]["to"][i] - by_name["head"]["from"][i] for i in range(3)]
+                      assert all(abs(v - 7.0) < 1e-4 for v in head_size), "Hulk head must remain a compact 7x7x7 cube"
+                      expected_depths = {
+                          "arm_left": 6.955, "arm_right": 6.955,
+                          "hulk_shoulder_left": 8.501, "hulk_shoulder_right": 8.501,
+                          "hulk_forearm_left": 8.501, "hulk_forearm_right": 8.501,
+                          "hulk_fist_left": 10.047, "hulk_fist_right": 10.047,
+                          "leg_left": 7.210, "leg_right": 7.210,
+                          "shoe_left": 10.047, "shoe_right": 10.047,
+                      }
+                      for part, expected in expected_depths.items():
+                          depth = by_name[part]["to"][2] - by_name[part]["from"][2]
+                          assert abs(depth - expected) < 0.015, f"Hulk {part} depth is not at the slimmed proportion"
+                      head_dims = [by_name["head"]["to"][i] - by_name["head"]["from"][i] for i in range(3)]
+                      assert max(head_dims) - min(head_dims) < 1e-4, "Hulk head must remain a compact square cube"
+                      expected_depths = {
+                          "arm_left": 6.952, "arm_right": 6.952,
+                          "hulk_shoulder_left": 8.501, "hulk_shoulder_right": 8.501,
+                          "hulk_forearm_left": 8.501, "hulk_forearm_right": 8.501,
+                          "hulk_fist_left": 10.049, "hulk_fist_right": 10.049,
+                          "leg_left": 7.208, "leg_right": 7.208,
+                          "shoe_left": 10.047, "shoe_right": 10.047,
+                      }
+                      for part, expected in expected_depths.items():
+                          depth = by_name[part]["to"][2] - by_name[part]["from"][2]
+                          assert abs(depth - expected) < 0.02, f"Hulk {part} depth changed from the slimmed target"
+                      torso = by_name["torso"]
+                      # Arm swings are X-axis rotations, so their X clearance from the torso is invariant through heavy_walk.
+                      def rotated_x_extreme(element, y_low, y_high, want_max):
+                          import math
+                          angle = math.radians(float(element.get("rotation", [0,0,0])[2]))
+                          px, py = element.get("origin", [0,0,0])[:2]
+                          c, s = math.cos(angle), math.sin(angle)
+                          points = []
+                          for x in (element["from"][0], element["to"][0]):
+                              for y in (max(element["from"][1], y_low), min(element["to"][1], y_high)):
+                                  points.append(px + c*(x-px) - s*(y-py))
+                          return max(points) if want_max else min(points)
+                      for side in ("left", "right"):
+                          arm_part_names = ("arm_" + side, "hulk_shoulder_" + side, "hulk_forearm_" + side)
+                          if side == "left":
+                              assert all(rotated_x_extreme(by_name[n], torso["from"][1], torso["to"][1], True) <= torso["from"][0] - 0.05 for n in arm_part_names), "Hulk left arm/shoulder intersects torso in the bind pose"
+                          else:
+                              assert all(rotated_x_extreme(by_name[n], torso["from"][1], torso["to"][1], False) >= torso["to"][0] + 0.05 for n in arm_part_names), "Hulk right arm/shoulder intersects torso in the bind pose"
+                      assert group_by_name["arm_left"]["origin"][0] == -group_by_name["arm_right"]["origin"][0], "Hulk arm pivots must stay mirrored"
+                      assert "hulk_neck" not in by_name, "The Hulk torso already joins the head; a separate neck cube creates a duplicate protruding facial block"
+                      face_uv = [8, 8, 16, 16]
+                      assert all(face.get("uv") != face_uv for element in model["elements"] if element["name"] != "head" for face in element["faces"].values()), "Only the Hulk head may use the zombie face UV region"
                       assert by_name["torso"]["to"][0] - by_name["torso"]["from"][0] >= 15, "Hulk torso must be broad rather than vertically stretched"
                       assert by_name["hulk_shoulder_left"]["from"][0] <= -12 and by_name["hulk_shoulder_right"]["to"][0] >= 12, "Hulk silhouette must have massive shoulders"
                       assert by_name["hulk_fist_left"]["to"][1] - by_name["hulk_fist_left"]["from"][1] >= 6, "Hulk fists must be visibly oversized"
@@ -91,17 +139,108 @@ jobs:
                   elements = {element["name"]: element for element in model["elements"]}
                   expected_uvs = {
                       "head": [8, 8, 16, 16],
-                      "torso": [20, 20, 28, 32],
-                      "arm_right": [44, 20, 48, 32],
-                      "arm_left": [44, 20, 48, 32],
+                      "torso": [20, 20, 28, 30] if animation == "heavy_walk" else [20, 20, 28, 32],
+                      "arm_right": [44, 24, 48, 28] if animation == "heavy_walk" else [44, 20, 48, 32],
+                      "arm_left": [44, 24, 48, 28] if animation == "heavy_walk" else [44, 20, 48, 32],
                       "leg_right": [4, 20, 8, 32],
                       "leg_left": [4, 20, 8, 32],
                       "shirt_trim": [20, 36, 28, 39],
                       "shoe_right": [4, 30, 8, 32],
                       "shoe_left": [4, 30, 8, 32],
                   }
+                  if animation == "heavy_walk":
+                      expected_uvs.update({
+                          "hulk_shoulder_right": [44, 24, 48, 32],
+                          "hulk_shoulder_left": [44, 24, 48, 32],
+                          "hulk_forearm_right": [44, 26, 48, 30],
+                          "hulk_forearm_left": [44, 26, 48, 30],
+                          "hulk_fist_right": [44, 28, 48, 32],
+                          "hulk_fist_left": [44, 28, 48, 32],
+                          "hulk_abdomen": [20, 24, 28, 30],
+                      })
                   for element_name, uv in expected_uvs.items():
                       assert elements[element_name]["faces"]["north"]["uv"] == uv, f"{path} {element_name} is not mapped to the vanilla zombie atlas"
+                  if animation == "heavy_walk":
+                      arm_skin_spans = {
+                          "arm_left": (24, 28), "arm_right": (24, 28),
+                          "hulk_forearm_left": (26, 30), "hulk_forearm_right": (26, 30),
+                          "hulk_fist_left": (28, 32), "hulk_fist_right": (28, 32),
+                      }
+                      for element_name, (v1, v2) in arm_skin_spans.items():
+                          for face in ("north", "south", "east", "west"):
+                              uv = elements[element_name]["faces"][face]["uv"]
+                              assert [uv[1], uv[3]] == [v1, v2], f"{path} {element_name} {face} must use its own skin-only arm texture segment"
+                      for element_name in ("hulk_shoulder_left", "hulk_shoulder_right"):
+                          for face in ("north", "south", "east", "west", "up", "down"):
+                              uv = elements[element_name]["faces"][face]["uv"]
+                              assert [uv[1], uv[3]] == [24, 32], f"{path} {element_name} {face} must use skin-only UVs, not the blue sleeve band"
+                      abdomen, torso, legs = elements["hulk_abdomen"], elements["torso"], elements["leg_left"]
+                      assert abs(abdomen["to"][1] - torso["from"][1]) < 1e-5, "Hulk lower torso must meet the chest at its lower edge"
+                      assert abdomen["from"][0] > torso["from"][0] and abdomen["to"][0] < torso["to"][0], "Hulk lower torso must taper beneath the broader chest"
+                      assert abdomen["from"][2] <= legs["from"][2] - 0.5, "Hulk lower torso must sit ahead of the thighs, not disappear behind them"
+                      # Verify the abdomen physically meets the thighs at the pelvis without a visible bind-pose gap.
+                      import math
+                      def matmul(a, b):
+                          return [[sum(a[i][k]*b[k][j] for k in range(3)) for j in range(3)] for i in range(3)]
+                      def matvec(a, v):
+                          return [sum(a[i][k]*v[k] for k in range(3)) for i in range(3)]
+                      def rotation_matrix(angles):
+                          ax, ay, az = [math.radians(float(v)) for v in angles]
+                          cx, sx, cy, sy, cz, sz = math.cos(ax), math.sin(ax), math.cos(ay), math.sin(ay), math.cos(az), math.sin(az)
+                          rx = [[1,0,0],[0,cx,-sx],[0,sx,cx]]
+                          ry = [[cy,0,sy],[0,1,0],[-sy,0,cy]]
+                          rz = [[cz,-sz,0],[sz,cz,0],[0,0,1]]
+                          return matmul(rz,matmul(ry,rx))
+                      def add_anim_rotation(group, animator, time):
+                          key = min(animator["keyframes"], key=lambda k: abs(float(k["time"])-time))
+                          angles = [float(v) for v in group["rotation"]]
+                          dp = key["data_points"][0]
+                          return [angles[i] + float(dp.get(axis,0)) for i,axis in enumerate(("x","y","z"))]
+                      def oriented_box(element, group, angles):
+                          er = rotation_matrix(element.get("rotation",[0,0,0]))
+                          gr = rotation_matrix(angles)
+                          center = [(element["from"][i]+element["to"][i])/2 for i in range(3)]
+                          local = [center[i]-element["origin"][i] for i in range(3)]
+                          p = matvec(er,local)
+                          p = [p[i]+element["origin"][i] for i in range(3)]
+                          local = [p[i]-group["origin"][i] for i in range(3)]
+                          p = matvec(gr,local)
+                          center_world = [p[i]+group["origin"][i] for i in range(3)]
+                          return center_world,matmul(gr,er),[(element["to"][i]-element["from"][i])/2 for i in range(3)]
+                      def world_bounds(box):
+                          center, rotation, half = box
+                          pts = []
+                          for sx in (-1,1):
+                              for sy in (-1,1):
+                                  for sz in (-1,1):
+                                      local = [sx*half[0],sy*half[1],sz*half[2]]
+                                      offset = matvec(rotation,local)
+                                      pts.append([center[i]+offset[i] for i in range(3)])
+                          return [min(p[i] for p in pts) for i in range(3)],[max(p[i] for p in pts) for i in range(3)]
+                      torso_group = group_by_name["torso"]
+                      torso_anim = gait["animators"][torso_group["uuid"]]
+                      gait_times = sorted({float(k["time"]) for k in torso_anim["keyframes"]})
+                      leg_top = max(elements["leg_left"]["to"][1],elements["leg_right"]["to"][1])
+                      assert abs(abdomen["from"][1]-leg_top) <= 0.1, "Hulk abdomen must meet the thigh tops in the bind geometry"
+                      for side in ("left","right"):
+                          leg_group = group_by_name["leg_"+side]
+                          leg_anim = gait["animators"][leg_group["uuid"]]
+                          for time in gait_times:
+                              abdomen_box = oriented_box(abdomen,torso_group,add_anim_rotation(torso_group,torso_anim,time))
+                              thigh_box = oriented_box(elements["leg_"+side],leg_group,add_anim_rotation(leg_group,leg_anim,time))
+                              alo,ahi = world_bounds(abdomen_box)
+                              llo,lhi = world_bounds(thigh_box)
+                              overlap = min(ahi[1],lhi[1])-max(alo[1],llo[1])
+                              assert 0.5 <= overlap <= 3.0, f"Hulk abdomen floats above or penetrates too far into {side} thigh at t={time}: vertical overlap={overlap:.2f}"
+                      arm_top_faces = {
+                          "arm_left": (24, 28), "arm_right": (24, 28),
+                          "hulk_forearm_left": (26, 30), "hulk_forearm_right": (26, 30),
+                          "hulk_fist_left": (28, 32), "hulk_fist_right": (28, 32),
+                      }
+                      for element_name, (v1, v2) in arm_top_faces.items():
+                          for face, u1 in (("up", 44), ("down", 48)):
+                              uv = elements[element_name]["faces"][face]["uv"]
+                              assert uv == [u1, v1, u1+4, v2], f"{path} {element_name} {face} samples the shirt band instead of its assigned skin region"
                   symmetric_pairs = [
                       ("arm_left", "arm_right"),
                       ("leg_left", "leg_right"),
@@ -135,8 +274,8 @@ jobs:
               config = jar.read("config.yml").decode("utf-8")
               assert "target-display:" in config and "update-interval-ticks: 3" in config, "Aimed identity display is missing"
               assert "chat-health-bars:" not in config, "Obsolete chat health bars remain"
-              assert "resource-pack:" in config and "DeadStreets-R40-models.zip" in config, "Integrated BetterModel pack delivery URL is missing"
-              assert "r40-hulk-crawler-limb-symmetry/release-assets/DeadStreets-R40-models.zip" in config, "R40 model pack URL must point at the R40 release branch"
+              assert "resource-pack:" in config and "DeadStreets-R41-models.zip" in config, "Integrated BetterModel pack delivery URL is missing"
+              assert "r41-anatomy-animation-rework/release-assets/DeadStreets-R41-models.zip" in config, "R41 model pack URL must point at the R41 release branch"
           horde = open("src/main/java/dev/deadstreets/paper/HordeManager.java", encoding="utf-8").read()
           horde_state = open("src/main/java/dev/deadstreets/core/HordeState.java", encoding="utf-8").read()
           waypoint_packets = open("src/main/java/dev/deadstreets/paper/HordeWaypointPackets.java", encoding="utf-8").read()
@@ -273,7 +412,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p plugins
-          cp target/DeadStreets_R40.jar plugins/DeadStreets.jar
+          cp target/DeadStreets_R41.jar plugins/DeadStreets.jar
           test "$(find plugins -maxdepth 1 -type f -name '*.jar' | wc -l)" -eq 1
           echo 'eula=true' > eula.txt
           cat > server.properties <<'EOF'
@@ -300,7 +439,7 @@ jobs:
             echo "Paper did not reach the Dead Streets smoke-test marker."
             exit 1
           fi
-          grep -F 'Dead Streets R40:' logs/latest.log
+          grep -F 'Dead Streets R41:' logs/latest.log
           grep -F 'Native infected smoke test passed' logs/latest.log
           # Exit 124 is expected: timeout stops the otherwise-running server after
           # the plugin's startup smoke marker has been written.
@@ -311,7 +450,7 @@ jobs:
       - name: Run Paper 26.2 with BetterModel and validate imported assets
         run: |
           mkdir -p bettermodel-smoke/plugins
-          cp target/DeadStreets_R40.jar bettermodel-smoke/plugins/DeadStreets.jar
+          cp target/DeadStreets_R41.jar bettermodel-smoke/plugins/DeadStreets.jar
           cp bettermodel.jar bettermodel-smoke/plugins/BetterModel.jar
           mkdir -p bettermodel-smoke/plugins/BetterModel
           unzip -p bettermodel.jar config.yml > bettermodel-smoke/plugins/BetterModel/config.yml
@@ -363,16 +502,16 @@ jobs:
       - name: Upload integrated BetterModel pack for inspection
         uses: actions/upload-artifact@v4
         with:
-          name: DeadStreets-R40-integrated-model-pack
+          name: DeadStreets-R41-integrated-model-pack
           path: bettermodel-smoke/plugins/BetterModel/build.zip
           if-no-files-found: error
           retention-days: 30
       - name: Publish integrated BetterModel pack
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/r40-hulk-crawler-limb-symmetry'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/r41-anatomy-animation-rework'
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/deadstreets-pack"
-          cp bettermodel-smoke/plugins/BetterModel/build.zip "$RUNNER_TEMP/deadstreets-pack/DeadStreets-R40-models.zip"
+          cp bettermodel-smoke/plugins/BetterModel/build.zip "$RUNNER_TEMP/deadstreets-pack/DeadStreets-R41-models.zip"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           published=0
@@ -380,13 +519,13 @@ jobs:
             git fetch origin "$GITHUB_REF_NAME"
             git reset --hard "origin/$GITHUB_REF_NAME"
             mkdir -p release-assets
-            cp "$RUNNER_TEMP/deadstreets-pack/DeadStreets-R40-models.zip" release-assets/DeadStreets-R40-models.zip
-            git add -f release-assets/DeadStreets-R40-models.zip
+            cp "$RUNNER_TEMP/deadstreets-pack/DeadStreets-R41-models.zip" release-assets/DeadStreets-R41-models.zip
+            git add -f release-assets/DeadStreets-R41-models.zip
             if git diff --cached --quiet; then
               published=1
               break
             fi
-            git commit -m "Publish Dead Streets R40 integrated BetterModel pack"
+            git commit -m "Publish Dead Streets R41 integrated BetterModel pack"
             if git push origin "HEAD:${GITHUB_REF_NAME}"; then
               published=1
               break
@@ -396,17 +535,17 @@ jobs:
       - name: Package full source
         run: |
           mkdir -p dist
-          cp target/DeadStreets_R40.jar dist/
-          git archive --format=zip --output=dist/DeadStreets_R40-source.zip HEAD
+          cp target/DeadStreets_R41.jar dist/
+          git archive --format=zip --output=dist/DeadStreets_R41-source.zip HEAD
           # The official vanilla skin is generated before Maven and appended so this is a complete rebuildable source archive.
-          zip -q -g dist/DeadStreets_R40-source.zip src/main/resources/bettermodel/zombie_base.png
+          zip -q -g dist/DeadStreets_R41-source.zip src/main/resources/bettermodel/zombie_base.png
           cd dist
-          zip -q DeadStreets-R40-delivery.zip DeadStreets_R40.jar DeadStreets_R40-source.zip
+          zip -q DeadStreets-R41-delivery.zip DeadStreets_R41.jar DeadStreets_R41-source.zip
           cd ..
       - name: Upload test build
         uses: actions/upload-artifact@v4
         with:
-          name: DeadStreets-R40-test-build
-          path: dist/DeadStreets-R40-delivery.zip
+          name: DeadStreets-R41-test-build
+          path: dist/DeadStreets-R41-delivery.zip
           if-no-files-found: error
           retention-days: 30

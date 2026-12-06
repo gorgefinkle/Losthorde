@@ -2,14 +2,14 @@
 
 Experimental Paper 26.2 / Java 25 zombie population, migration, and special-infected plugin, with optional Metropolis BUILD population integration.
 
-**R40** carries optional BetterModel 3.7.1 visuals for the horizontal Crawler and broad three-block Hulk, plus per-player aimed identity/health displays.
+**R41** carries optional BetterModel 3.7.1 visuals for the horizontal Crawler and hunched three-block Hulk with heavier mirrored limbs, plus per-player aimed identity/health displays.
 Crawler and Hulk retain their custom Blockbench geometry, proportions, and animations. Their existing adult-zombie UV maps are now textured with the official Minecraft 26.2 adult zombie skin, bundled under the Dead Streets namespace in the BetterModel pack. This is a fixed fallback skin for the custom models; it does not replace ordinary zombies or depend on each player's local resource-pack texture.
 
 ## Server requirements
 
 - Paper 26.2
 - Java 25
-- Dead Streets R40
+- Dead Streets R41
 - BetterModel 3.7.1 is optional. When installed, its custom Crawler/Hulk geometry and animations remain enabled; the vanilla zombie texture is the texture fallback.
 
 BetterModel builds the custom Crawler/Hulk geometry and animations. During the build, CI extracts the official adult zombie skin from the Minecraft 26.2 client archive and embeds it in the plugin JAR. BetterModel's integrated companion pack publishes that image as `deadstreets:entity/zombie_base` and registers `deadstreets:item/zombie` in the **items atlas**. The custom models retain their existing vanilla-zombie UV layout and use that fixed bundled skin, while the ordinary `minecraft:entity/zombie/zombie` texture is never replaced. Players must accept the companion pack to see custom models. No client mod is required. Metropolis integration remains optional and file-based.
