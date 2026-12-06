@@ -6,6 +6,7 @@ on:
       - r49-crawler-angle-previews-v2
     paths:
       - ci/render_crawler_limb_angles.py
+      - src/main/resources/bettermodel/models/deadstreets_crawler.bbmodel
       - .github/workflows/crawler-angle-previews.yml
 
 permissions:
