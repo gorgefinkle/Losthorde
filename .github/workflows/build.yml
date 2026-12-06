@@ -52,7 +52,16 @@ jobs:
                   model = json.loads(jar.read(path))
                   assert model["name"] in ("deadstreets_crawler", "deadstreets_hulk")
                   group_ids = {group["uuid"] for group in model["groups"]}
+                  element_ids = {element["uuid"] for element in model["elements"]}
                   assert None not in group_ids and model["outliner"][0]["uuid"] in group_ids, "Model root bone UUID is invalid"
+                  def validate_outliner(nodes):
+                      for node in nodes:
+                          if isinstance(node, str):
+                              assert node in element_ids, f"{path}: outliner references missing element {node}"
+                          else:
+                              assert node["uuid"] in group_ids, f"{path}: outliner references missing bone {node['uuid']}"
+                              validate_outliner(node.get("children", []))
+                  validate_outliner(model["outliner"])
                   assert any(a["name"] == animation and a["loop"] == "loop" for a in model["animations"])
                   if animation == "crawl":
                       root = next(group for group in model["groups"] if group["uuid"] == model["outliner"][0]["uuid"])
