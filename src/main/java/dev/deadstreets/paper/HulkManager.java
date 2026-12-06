@@ -120,32 +120,20 @@ final class HulkManager {
         int bones = roll(boneMin, boneMax);
         if (bones > 0) drops.add(new ItemStack(Material.BONE, bones));
 
-        // Exactly one weighted salvage result: useful materials, not implausible treasure.
+        // Independent salvage odds: a Hulk can drop multiple practical materials.
         List<Map<?, ?>> entries = config.getMapList("special-infected.hulk.drops.salvage");
-        int totalWeight = 0;
         for (Map<?, ?> entry : entries) {
-            Object raw = entry.get("weight");
-            int weight = raw instanceof Number n ? Math.max(0, n.intValue()) : 0;
-            totalWeight = Math.addExact(totalWeight, weight);
-        }
-        if (totalWeight > 0) {
-            int ticket = ThreadLocalRandom.current().nextInt(totalWeight);
-            for (Map<?, ?> entry : entries) {
-                Object rawWeight = entry.get("weight");
-                int weight = rawWeight instanceof Number n ? Math.max(0, n.intValue()) : 0;
-                if (weight == 0) continue;
-                ticket -= weight;
-                if (ticket >= 0) continue;
+            Object rawChance = entry.get("chance");
+            double chance = rawChance instanceof Number n ? Math.max(0.0, Math.min(1.0, n.doubleValue())) : 0.0;
+            if (ThreadLocalRandom.current().nextDouble() >= chance) continue;
 
-                Object rawItem = entry.get("item");
-                Material material = rawItem == null ? null : Material.matchMaterial(rawItem.toString());
-                if (material == null || material.isAir()) break;
-                Object rawMin = entry.get("min"), rawMax = entry.get("max");
-                int min = rawMin instanceof Number n ? boundedInt(n.intValue(), 1, 64) : 1;
-                int max = rawMax instanceof Number n ? boundedInt(n.intValue(), min, 64) : min;
-                drops.add(new ItemStack(material, roll(min, max)));
-                break;
-            }
+            Object rawItem = entry.get("item");
+            Material material = rawItem == null ? null : Material.matchMaterial(rawItem.toString());
+            if (material == null || material.isAir()) continue;
+            Object rawMin = entry.get("min"), rawMax = entry.get("max");
+            int min = rawMin instanceof Number n ? boundedInt(n.intValue(), 1, 64) : 1;
+            int max = rawMax instanceof Number n ? boundedInt(n.intValue(), min, 64) : min;
+            drops.add(new ItemStack(material, roll(min, max)));
         }
         return drops;
     }
