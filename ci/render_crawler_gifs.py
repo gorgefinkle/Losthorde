@@ -289,14 +289,8 @@ class CrawlerRenderer:
         # Paint distant surfaces first, then the nearer side of the model.
         for face_record in sorted(faces, key=lambda item: item[0], reverse=True):
             self.draw_face(canvas, face_record, scale, centre_x, min_y, floor_y)
-        # Crisp pixel-art edges, drawn after the texture faces.
-        for _, projected, _, _, _ in sorted(faces, key=lambda item: item[0], reverse=True):
-            points = [
-                (canvas.size[0]/2 + (p[0] - centre_x) * scale,
-                 floor_y - (p[1] - min_y) * scale)
-                for p in projected
-            ]
-            ImageDraw.Draw(canvas).line(points + [points[0]], fill=(88, 100, 82), width=1, joint="curve")
+        # Keep the preview texture-only: drawing every face edge creates a wireframe
+        # over the skin and makes a voxel crawler look like a rigging diagram.
         return canvas
 
 
