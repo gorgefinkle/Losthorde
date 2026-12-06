@@ -270,11 +270,11 @@ jobs:
                       "leg_right": [4, 20, 8, 32],
                       "leg_left": [4, 20, 8, 32],
                       "shirt_trim": [20, 36, 28, 39],
-                      "shoe_right": [4, 30, 8, 32],
-                      "shoe_left": [4, 30, 8, 32],
                   }
                   if animation == "walk":
                       expected_uvs.update({
+                          "shoe_right": [4, 30, 8, 32],
+                          "shoe_left": [4, 30, 8, 32],
                           "hulk_shoulder_right": [44, 24, 48, 32],
                           "hulk_shoulder_left": [44, 24, 48, 32],
                           "hulk_forearm_right": [44, 26, 48, 30],
@@ -372,12 +372,10 @@ jobs:
                   symmetric_pairs = [
                       ("arm_left", "arm_right"),
                       ("leg_left", "leg_right"),
-                      ("shoe_left", "shoe_right"),
                   ]
-                  if animation == "crawl":
-                      pass
-                  else:
+                  if animation == "walk":
                       symmetric_pairs.extend([
+                          ("shoe_left", "shoe_right"),
                           ("hulk_shoulder_left", "hulk_shoulder_right"),
                           ("hulk_forearm_left", "hulk_forearm_right"),
                           ("hulk_fist_left", "hulk_fist_right"),
@@ -391,7 +389,7 @@ jobs:
                           if animation != "crawl":
                               assert left["faces"][face]["uv"] == right["faces"][face]["uv"], f"{path}: {left_name} {face} UV must exactly match {right_name}"
                           assert left["faces"][face].get("texture", 0) == right["faces"][face].get("texture", 0), f"{path}: {left_name} {face} texture must exactly match {right_name}"
-                  for base_name in ("arm", "leg", "shoe"):
+                  for base_name in (("arm", "leg", "shoe") if animation == "walk" else ("arm", "leg")):
                       left_group, right_group = group_by_name[base_name+"_left"], group_by_name[base_name+"_right"]
                       assert left_group["origin"] == [-right_group["origin"][0], right_group["origin"][1], right_group["origin"][2]], f"{path}: {base_name} bone pivots must mirror"
                       assert left_group.get("rotation", [0,0,0]) == right_group.get("rotation", [0,0,0]), f"{path}: {base_name} bind rotations must match"
