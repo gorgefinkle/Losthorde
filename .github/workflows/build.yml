@@ -162,10 +162,11 @@ jobs:
                       assert abs(float(attack_left_slam["z"])) <= 20 and abs(float(attack_right_slam["z"])) <= 20, "Hulk attack arms must return from overhead during the slam"
                       death_tracks = {a["name"]: a for a in clips["death"]["animators"].values()}
                       assert "root" in death_tracks, "Hulk death must rotate the whole rig, not hinge only at the waist"
-                      sole_floor = min(elements["shoe_left"]["from"][1], elements["shoe_right"]["from"][1])
-                      assert abs(float(group_by_name["root"]["origin"][1]) - sole_floor) < 0.05, "Hulk death root pivot must be at floor/ankle height for a full backward fall"
-                      death_root_keys = death_tracks["root"]["keyframes"]
-                      assert float(death_root_keys[-1]["data_points"][0]["x"]) >= 85, "Hulk death must finish lying backward on its back"
+                      assert abs(float(group_by_name["root"]["origin"][1]) - 16.4926731751) < 0.02, "Hulk death root should rotate around the rig's natural center"
+                      death_root_rotation = [k for k in death_tracks["root"]["keyframes"] if k["channel"] == "rotation"]
+                      death_root_position = [k for k in death_tracks["root"]["keyframes"] if k["channel"] == "position"]
+                      assert float(death_root_rotation[-1]["data_points"][0]["x"]) >= 85, "Hulk death must finish lying backward on its back"
+                      assert len(death_root_position) >= 25 and float(death_root_position[0]["data_points"][0]["y"]) == 0 and float(death_root_position[-1]["data_points"][0]["y"]) <= -11, "Hulk death must smoothly lower the rotated rig onto the floor"
                       assert group_by_name["shirt_trim"]["uuid"] not in clips["walk"]["animators"], "Shirt trim must inherit torso animation, not be double-rotated"
                       gait = next(a for a in model["animations"] if a["name"] == "walk")
                       assert group_by_name["shoe_left"]["uuid"] not in gait["animators"], "Hulk feet must inherit leg motion"
