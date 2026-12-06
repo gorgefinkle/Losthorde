@@ -54,6 +54,16 @@ def rotate(point, angles):
 
 head_cube = next(e for e in model["elements"] if e["name"] == "head")
 torso_cube = next(e for e in model["elements"] if e["name"] == "torso")
+root_group = groups["root"]
+torso_group = groups["torso"]
+for side in ("left", "right"):
+    arm_group = groups["arm_" + side]
+    arm_cube = next(e for e in model["elements"] if e["name"] == "arm_" + side)
+    assert arm_group["uuid"] in torso_group["children"], f"Crawler {side} shoulder must inherit torso movement"
+    assert arm_group["uuid"] not in root_group["children"], f"Crawler {side} arm must not float as a sibling of the torso"
+    assert [arm_cube["to"][i]-arm_cube["from"][i] for i in range(3)] == [4,12,4], f"Crawler {side} must remain one uninterrupted arm prism"
+    assert arm_cube["origin"] == arm_group["origin"], f"Crawler {side} arm pivot must remain at the shoulder"
+    assert arm_cube["from"][0] <= (-4.5 if side == "left" else 3.5) and arm_cube["to"][0] >= (-3.5 if side == "left" else 4.5), f"Crawler {side} upper arm must overlap the torso at the shoulder seam"
 assert head_cube["from"][1] <= torso_cube["to"][1] - 0.7, "Crawler head base must overlap the torso enough to hide the neck seam"
 assert abs((head_cube["to"][1]-head_cube["from"][1])-8.0) < 1e-6, "Crawler head must preserve its 8-unit height while overlapping the torso"
 
@@ -78,6 +88,10 @@ for clip_name in ("attack", "damage", "death"):
         assert max(abs(expected[i]-actual[i]) for i in range(3)) < 0.08, (
             f"{clip_name}: head neck pivot is detached at {t:.3f}s (expected {expected}, got {actual})"
         )
+    if clip_name == "attack":
+        for bone_name in ("arm_left", "arm_right"):
+            for position_key in keys(tracks[bone_name], "position"):
+                assert max(abs(v) for v in values(position_key)) <= 0.05, f"attack/{bone_name}: shoulder pivot must not translate away from torso"
     if clip_name in ("attack","damage"):
         for key in head_rot:
             t = float(key["time"])
@@ -98,7 +112,12 @@ for name in required:
     assert abs(float(rot_keys[0]["time"])) < 1e-6
     assert abs(float(rot_keys[-1]["time"])-1.8) < 1e-6
 assert len(keys(death_tracks["root"],"position")) >= 6
-assert values(keys(death_tracks["head"],"rotation")[-1])[1] >= 40, "Death should end with a visible final head turn"
+assert abs(values(keys(death_tracks["head"],"rotation")[-1])[1]) <= 10, "Death must keep the face directed toward the viewer"
+for key in keys(death_tracks["head"], "rotation"):
+    assert abs(values(key)[1]) <= 12, f"Death head yaw must not hide the face at {key['time']}s"
+for bone_name in ("arm_left", "arm_right"):
+    for position_key in keys(death_tracks[bone_name], "position"):
+        assert max(abs(v) for v in values(position_key)) <= 0.3, f"death/{bone_name}: shoulder must remain seated against the torso"
 assert max(abs(values(keys(death_tracks["arm_left"],"rotation")[-1])[2]),
            abs(values(keys(death_tracks["arm_right"],"rotation")[-1])[2])) >= 20, "Death should end with the arms released from the brace"
 print("Crawler animation audit passed: neck-pivot attachment, torso-following head rotation, articulated 1.8-second death and final collapse pose.")

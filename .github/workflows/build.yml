@@ -142,9 +142,11 @@ jobs:
                           arm_element = crawler_elements[arm_name]
                           arm_uuid = arm_element["uuid"]
                           assert arm_group["children"] == [arm_uuid], f"Crawler {side} arm bone must own exactly one solid arm cube"
-                          expected_from = [-8.5, 10, -2] if side == "left" else [4.5, 10, -2]
-                          expected_to = [-4.5, 22, 2] if side == "left" else [8.5, 22, 2]
-                          assert arm_element["from"] == expected_from and arm_element["to"] == expected_to, f"Crawler {side} arm must be a constant-width shoulder-to-hand prism"
+                          expected_from = [-7.5, 10, -2] if side == "left" else [3.5, 10, -2]
+                          expected_to = [-3.5, 22, 2] if side == "left" else [7.5, 22, 2]
+                          assert arm_element["from"] == expected_from and arm_element["to"] == expected_to, f"Crawler {side} arm must be a constant-width shoulder-to-hand prism with torso overlap"
+                          assert arm_group["uuid"] in group_by_name["torso"]["children"], f"Crawler {side} arm must inherit torso motion to stay attached at the shoulder"
+                          assert arm_group["uuid"] not in root["children"], f"Crawler {side} arm must not be a sibling that can separate from the torso"
                           assert [arm_element["to"][i] - arm_element["from"][i] for i in range(3)] == [4, 12, 4], f"Crawler {side} arm must have an unchanged 4x4 cross-section along its full length"
                           assert arm_element["origin"] == arm_group["origin"], f"Crawler {side} arm pivot must stay at the shoulder"
                           expected_faces = {
@@ -168,8 +170,11 @@ jobs:
                       attack_tracks = {v["name"]: v for v in attack_anim["animators"].values()}
                       right_swipe = [k for k in attack_tracks["arm_right"]["keyframes"] if k["channel"] == "rotation"]
                       left_swipe = [k for k in attack_tracks["arm_left"]["keyframes"] if k["channel"] == "rotation"]
-                      assert min(float(k["data_points"][0]["z"]) for k in right_swipe) <= -65, "Crawler attack must include a strong inward right-arm ground swipe"
-                      assert max(float(k["data_points"][0]["z"]) for k in left_swipe) >= 50, "Crawler attack must include a delayed left-arm follow-through swipe"
+                      assert min(float(k["data_points"][0]["z"]) for k in right_swipe) <= -54, "Crawler attack must include a strong inward right-arm ground swipe without dislocating the shoulder"
+                      assert max(float(k["data_points"][0]["z"]) for k in left_swipe) >= 40, "Crawler attack must include a delayed left-arm follow-through swipe"
+                      for side in ("left", "right"):
+                          positions = [k for k in attack_tracks["arm_" + side]["keyframes"] if k["channel"] == "position"]
+                          assert max(abs(float(k["data_points"][0].get(axis, 0))) for k in positions for axis in ("x","y","z")) <= 0.05, f"Crawler {side} attack must rotate around its fixed shoulder pivot"
                       attack_root = {k["channel"]: k for k in attack_tracks["root"]["keyframes"] if k["time"] == 0}
                       assert attack_anim["length"] >= 1.2 and attack_root["position"]["data_points"][0]["y"] == "0", "Crawler swipe must have a lunge and complete return to rest"
                   if animation == "walk":
