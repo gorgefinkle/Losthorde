@@ -182,21 +182,27 @@ special-infected:
     attack-knockback: 1.6
     knockback-resistance: 0.70
     drops:
-      # Hulk-specific replacement for vanilla zombie drops.
+      # Guaranteed Hulk-specific drops, replacing normal zombie loot.
       rotten-flesh: {min: 8, max: 19}
-      # Deliberately only one or two bones.
       bones: {min: 1, max: 2}
-      # Independent chances: more than one practical salvage material can drop.
-      salvage:
-        - {item: COAL, chance: 0.35, min: 2, max: 5}
-        - {item: COPPER_INGOT, chance: 0.25, min: 1, max: 3}
-        - {item: LEATHER, chance: 0.20, min: 2, max: 4}
-        - {item: STRING, chance: 0.20, min: 2, max: 5}
-        - {item: IRON_INGOT, chance: 0.15, min: 1, max: 2}
-        - {item: GUNPOWDER, chance: 0.10, min: 1, max: 2}
-        - {item: REDSTONE, chance: 0.08, min: 1, max: 3}
-        - {item: GOLD_NUGGET, chance: 0.04, min: 1, max: 2}
-        - {item: FLINT, chance: 0.10, min: 1, max: 2}
+
+      # Independent vanilla-material rolls.
+      leather: {chance: 0.20, min: 1, max: 6}
+      slimeballs: {chance: 0.15, min: 1, max: 2}
+
+      # Independent potion rolls. Quantities above one create separate potion drops.
+      potions:
+        splash-healing-i: {chance: 0.20, min: 1, max: 2}
+        splash-healing-ii: {chance: 0.10, min: 1, max: 1}
+        strength-i: {chance: 0.20, min: 1, max: 2}
+        strength-i-long: {chance: 0.10, min: 1, max: 1}
+        strength-ii: {chance: 0.05, min: 1, max: 1}
+
+      # The only custom Hulk drop. A uniquely tagged tripwire hook named Rusted Key.
+      rusted-key: {chance: 0.005}
+
+      # A tough special infected should provide a meaningful XP reward.
+      experience: {min: 20, max: 30}
 
   crawler:
     enabled: true
