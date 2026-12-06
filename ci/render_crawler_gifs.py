@@ -169,8 +169,10 @@ class CrawlerRenderer:
         self.group_parent = {}
         self.element_group = {}
         self.elements = {e["uuid"]: e for e in model["elements"]}
-        self.camera = [45.0, 28.0, -25.0]
-        self.target = [0.0, 15.0, 0.0]
+        # Low front three-quarter view: keep the crawl plane level in frame,
+        # rather than looking down at the model from a steep angle.
+        self.camera = [48.0, 18.0, -20.0]
+        self.target = [0.0, 14.0, 0.0]
         forward = norm(vec_sub(self.target, self.camera))
         self.right = norm(cross([0.0, 1.0, 0.0], forward))
         self.up = norm(cross(forward, self.right))
@@ -294,7 +296,7 @@ class CrawlerRenderer:
                  floor_y - (p[1] - min_y) * scale)
                 for p in projected
             ]
-            ImageDraw.Draw(canvas).line(points + [points[0]], fill=(54, 59, 55), width=1, joint="curve")
+            ImageDraw.Draw(canvas).line(points + [points[0]], fill=(88, 100, 82), width=1, joint="curve")
         return canvas
 
 
