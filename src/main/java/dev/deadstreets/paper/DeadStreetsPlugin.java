@@ -287,6 +287,27 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
                         + minimumExperience + "–" + maximumExperience);
             }
 
+            // Exercise the single-use global Evil Eye ward, its exact two-day world-clock
+            // duration, its persisted next-Blood-Moon skip, and its horde-formation gate.
+            if (!evilEye.activate() || !evilEye.active() || evilEye.remainingTicks() != 48_000L) {
+                throw new IllegalStateException("Evil Eye must activate for exactly two Minecraft days");
+            }
+            if (!bloodMoon.hasPendingSkip(world)) {
+                throw new IllegalStateException("Evil Eye did not record the next Blood Moon for skipping");
+            }
+            boolean newHordesBlocked = false;
+            try {
+                hordes.spawnManual(world, base.getX(), base.getZ(), 1, Temperament.values()[0]);
+            } catch (IllegalStateException expected) {
+                newHordesBlocked = expected.getMessage().contains("Evil Eye");
+            }
+            if (!newHordesBlocked) {
+                throw new IllegalStateException("Evil Eye must prevent every new horde from forming");
+            }
+            if (evilEye.activate()) {
+                throw new IllegalStateException("A second Evil Eye must not activate while the first ward is active");
+            }
+
             var scale = hulk.getAttribute(org.bukkit.attribute.Attribute.SCALE);
             if (scale == null || Math.abs(scale.getBaseValue() - 1.53846) > 0.001) {
                 throw new IllegalStateException("Hulk native scale is not the three-block target: "
@@ -558,7 +579,7 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
                     + "The Evil Eye's ward is already active. Your pendant was not consumed.");
             return;
         }
-        if (!evilEye.activate(event.getPlayer())) {
+        if (!evilEye.activate()) {
             event.getPlayer().sendMessage(ChatColor.RED
                     + "The Evil Eye could not awaken here. Your pendant was not consumed.");
             return;
