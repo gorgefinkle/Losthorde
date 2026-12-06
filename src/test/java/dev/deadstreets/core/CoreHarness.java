@@ -11,7 +11,7 @@ public final class CoreHarness {
     private static void check(boolean yes, String what) { if(!yes) throw new AssertionError(what); assertions++; }
     public static void main(String[] args) {
         var betterModelIds = BetterModelPartIdentity.expectedItemIds();
-        check(betterModelIds.size()==16, "sixteen stable BetterModel item IDs after removing the Crawler feet");
+        check(betterModelIds.size()==20, "twenty stable BetterModel item IDs: eleven Crawler parts including four bone spurs plus nine Hulk parts");
         check(BetterModelPartIdentity.itemIdFromPath("assets/bettermodel/items/c/deadstreets_crawler_shoe_left.json")==null,
                 "Crawler does not export separate foot parts");
         check(BetterModelPartIdentity.itemIdFromPath("assets/bettermodel/items/c/deadstreets_hulk_shoe_left.json")
