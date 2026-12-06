@@ -179,6 +179,37 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
         }
     }
 
+    void runCrawlerActionSmokeTest() {
+        if (Bukkit.getWorlds().isEmpty() || crawlers == null || models == null) {
+            throw new IllegalStateException("Cannot smoke-test Crawler animations without a loaded world and managers");
+        }
+        var world = Bukkit.getWorlds().getFirst();
+        var at = world.getSpawnLocation().clone().add(20, 1, 20);
+        Zombie testCrawler = world.spawn(at, Zombie.class, zombie -> {
+            zombie.setAI(false);
+            zombie.setSilent(true);
+            zombie.setPersistent(false);
+            zombie.setRemoveWhenFarAway(true);
+        });
+        try {
+            crawlers.prepareTest(testCrawler);
+            if (!models.assetsLoaded()) {
+                throw new IllegalStateException("BetterModel did not register the Crawler model before the animation smoke test");
+            }
+            if (!models.attach(testCrawler, "deadstreets_crawler", "crawl")) {
+                throw new IllegalStateException("BetterModel could not attach the Crawler model for its attack animation smoke test");
+            }
+            if (!models.playOneShot(testCrawler, "attack")) {
+                throw new IllegalStateException("BetterModel rejected the Crawler attack one-shot animation");
+            }
+            getLogger().info("BetterModel Crawler attack animation API smoke test passed.");
+        } finally {
+            Bukkit.getScheduler().runTaskLater(this, () -> {
+                if (testCrawler.isValid()) testCrawler.remove();
+            }, 30L);
+        }
+    }
+
     private void runNativeInfectedSmokeTest() {
         if (Bukkit.getWorlds().isEmpty()) throw new IllegalStateException("No loaded world for native infected smoke test");
         var world = Bukkit.getWorlds().getFirst();
