@@ -627,19 +627,19 @@
       "allow_mirror_modeling": true,
       "from": [
         -6.8,
-        15.5,
+        21.5,
         -0.5
       ],
       "to": [
         -4.25,
-        16.5,
+        22.5,
         0.5
       ],
       "autouv": 0,
       "color": 1,
       "origin": [
         -5.5,
-        16,
+        22,
         0
       ],
       "faces": {
@@ -714,19 +714,19 @@
       "allow_mirror_modeling": true,
       "from": [
         -7.3,
-        15.2,
+        21.2,
         -0.65
       ],
       "to": [
         -6.25,
-        16.8,
+        22.8,
         0.65
       ],
       "autouv": 0,
       "color": 1,
       "origin": [
         -5.5,
-        16,
+        22,
         0
       ],
       "faces": {
@@ -801,19 +801,19 @@
       "allow_mirror_modeling": true,
       "from": [
         4.25,
-        15.5,
+        21.5,
         -0.5
       ],
       "to": [
         6.8,
-        16.5,
+        22.5,
         0.5
       ],
       "autouv": 0,
       "color": 1,
       "origin": [
         5.5,
-        16,
+        22,
         0
       ],
       "faces": {
@@ -888,19 +888,19 @@
       "allow_mirror_modeling": true,
       "from": [
         6.25,
-        15.2,
+        21.2,
         -0.65
       ],
       "to": [
         7.3,
-        16.8,
+        22.8,
         0.65
       ],
       "autouv": 0,
       "color": 1,
       "origin": [
         5.5,
-        16,
+        22,
         0
       ],
       "faces": {
@@ -974,19 +974,19 @@
       "locked": false,
       "allow_mirror_modeling": true,
       "from": [
-        -2.7,
+        -2.2,
         9,
         -0.7
       ],
       "to": [
-        -1.3,
+        -0.8,
         13.5,
         0.7
       ],
       "autouv": 0,
       "color": 1,
       "origin": [
-        -2,
+        -1.5,
         13.5,
         0
       ],
@@ -1061,19 +1061,19 @@
       "locked": false,
       "allow_mirror_modeling": true,
       "from": [
-        -3,
+        -2.5,
         8.3,
         -0.95
       ],
       "to": [
-        -1,
+        -0.5,
         9.7,
         0.95
       ],
       "autouv": 0,
       "color": 1,
       "origin": [
-        -2,
+        -1.5,
         13.5,
         0
       ],
@@ -1148,19 +1148,19 @@
       "locked": false,
       "allow_mirror_modeling": true,
       "from": [
-        1.3,
+        0.8,
         9,
         -0.7
       ],
       "to": [
-        2.7,
+        2.2,
         13.5,
         0.7
       ],
       "autouv": 0,
       "color": 1,
       "origin": [
-        2,
+        1.5,
         13.5,
         0
       ],
@@ -1235,19 +1235,19 @@
       "locked": false,
       "allow_mirror_modeling": true,
       "from": [
-        1,
+        0.5,
         8.3,
         -0.95
       ],
       "to": [
-        3,
+        2.5,
         9.7,
         0.95
       ],
       "autouv": 0,
       "color": 1,
       "origin": [
-        2,
+        1.5,
         13.5,
         0
       ],
@@ -1540,7 +1540,7 @@
       "locked": false,
       "origin": [
         -5.5,
-        16,
+        22,
         0
       ],
       "rotation": [
@@ -1568,7 +1568,7 @@
       "locked": false,
       "origin": [
         5.5,
-        16,
+        22,
         0
       ],
       "rotation": [
@@ -1595,7 +1595,7 @@
       "export": true,
       "locked": false,
       "origin": [
-        -2,
+        -1.5,
         13.5,
         0
       ],
@@ -1623,7 +1623,7 @@
       "export": true,
       "locked": false,
       "origin": [
-        2,
+        1.5,
         13.5,
         0
       ],

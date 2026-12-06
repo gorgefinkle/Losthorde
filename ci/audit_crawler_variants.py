@@ -28,8 +28,8 @@ for side in ("left", "right"):
     arm = groups["arm_" + side]
     bone = groups["bone_arm_" + side]
     arm_element = elements["arm_" + side]
-    assert bone["origin"][0] == arm["origin"][0] and bone["origin"][2] == arm["origin"][2], f"{side} shoulder bone must stay on the original lateral shoulder line"
-    assert arm_element["from"][1] < bone["origin"][1] < arm_element["to"][1], f"{side} shoulder bone socket must remain within the original arm-to-torso attachment span"
+    assert bone["origin"] == arm["origin"], f"{side} shoulder bone must use the exact original shoulder pivot"
+    assert bone["origin"][1] >= elements["torso"]["to"][1] - 3.0, f"{side} shoulder bone must emerge from the upper torso side, not its middle"
     assert bone["rotation"] == arm["rotation"], f"{side} shoulder bone must keep the original arm orientation"
     assert bone["uuid"] in groups["torso"]["children"], f"{side} shoulder bone must inherit torso motion only"
     for animation in model.get("animations", []):
@@ -49,6 +49,15 @@ for side in ("left", "right"):
     else:
         assert shaft["from"][0] < torso["to"][0] < shaft["to"][0], "right bone shaft must cross the right torso shoulder wall"
 for side in ("left","right"):
+    # Each exposed leg fragment sits half a block inward from the original leg center
+    # so it clears the torso edge while remaining attached to its own stump.
+    inward = 0.5 if side == "left" else -0.5
+    leg_bone = groups["bone_leg_"+side]
+    leg_group = groups["leg_"+side]
+    assert abs((leg_bone["origin"][0] - leg_group["origin"][0]) - inward) < 1e-6, f"{side} leg bone must shift 0.5 blocks toward the opposite leg"
+    for animation in model.get("animations", []):
+        for animator in animation.get("animators", {}).values():
+            assert animator.get("uuid") != leg_bone["uuid"], f"{side} leg bone must remain static"
     assert groups["arm_"+side]["uuid"] in groups["torso"]["children"]
     assert groups["leg_"+side]["uuid"] in groups["root"]["children"]
     assert len(groups["arm_"+side]["children"]) == 1
