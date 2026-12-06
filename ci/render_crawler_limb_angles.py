@@ -36,14 +36,23 @@ def save_gif(renderer, animation, hidden_group, bone_group, output: Path, closeu
     hidden = {hidden_group}
     visible = {bone_group}
     times = sample_times(animation, 20)
-    poses = [
-        renderer.pose_faces(animation, t, hidden_groups=hidden, visible_groups=visible)
-        for t in times
+    # This branch's base preview renderer does not implement Blockbench group
+    # visibility. Filter the actual element list for this render: remove the
+    # missing limb cube and all bone meshes except this limb's shaft and tip.
+    original_elements = renderer.model["elements"]
+    bone_names = {bone_group, bone_group.replace("bone_", "bone_tip_")}
+    renderer.model["elements"] = [
+        element for element in original_elements
+        if element["name"] != hidden_group
+        and (not element["name"].startswith("bone_") or element["name"] in bone_names)
     ]
+    try:
+        poses = [renderer.pose_faces(animation, t) for t in times]
+    finally:
+        renderer.model["elements"] = original_elements
 
     # Fail the preview if the requested limb is still present or its actual
     # Blockbench bone meshes are not being rendered.
-    bone_names = {bone_group, bone_group.replace("bone_", "bone_tip_")}
     for index, (faces, projected) in enumerate(poses):
         names = {record[3] for record in faces}
         if hidden_group in names:
