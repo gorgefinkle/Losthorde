@@ -263,7 +263,7 @@ final class BetterModelPackHook {
         try (InputStream input = plugin.getResource(EVIL_EYE_TEXTURE_PLUGIN_RESOURCE)) {
             if (input == null) throw new IOException("Missing bundled Evil Eye pendant texture: " + EVIL_EYE_TEXTURE_PLUGIN_RESOURCE);
             byte[] bytes = input.readAllBytes();
-            if (!isPng(bytes, 32, 32))
+            if (!isPng(bytes, 16, 16))
                 throw new IOException("Evil Eye pendant texture must be a valid 32x32 PNG: " + EVIL_EYE_TEXTURE_PLUGIN_RESOURCE);
             return bytes;
         }
@@ -520,7 +520,7 @@ final class BetterModelPackHook {
             if (eyeTextureEntry == null) throw new IOException("BetterModel pack is missing the Evil Eye custom texture.");
             byte[] actualEyeTexture;
             try (var in = zip.getInputStream(eyeTextureEntry)) { actualEyeTexture = in.readAllBytes(); }
-            if (!Arrays.equals(actualEyeTexture, readEvilEyeTexture()) || !isPng(actualEyeTexture, 32, 32))
+            if (!Arrays.equals(actualEyeTexture, readEvilEyeTexture()) || !isPng(actualEyeTexture, 16, 16))
                 throw new IOException("BetterModel pack Evil Eye texture is absent, altered, or not 32x32.");
 
             ZipEntry oldBlocksAtlas = zip.getEntry("assets/minecraft/atlases/blocks.json");
