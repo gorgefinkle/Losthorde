@@ -166,8 +166,9 @@ jobs:
                       death_root_rotation = [k for k in death_tracks["root"]["keyframes"] if k["channel"] == "rotation"]
                       death_root_position = [k for k in death_tracks["root"]["keyframes"] if k["channel"] == "position"]
                       assert abs(float(death_root_rotation[-1]["data_points"][0]["x"]) - 90) < 0.5, "Hulk death must finish settled flat on its back"
-                      assert len(death_root_position) >= 70 and float(death_root_position[0]["data_points"][0]["y"]) == 0 and float(death_root_position[-1]["data_points"][0]["y"]) <= -9, "Hulk death must use dense floor-support keys and settle the articulated rig onto the ground"
+                      assert len(death_root_position) == 37 and all(abs(float(k["time"]) * 20 - round(float(k["time"]) * 20)) < 1e-6 for k in death_root_position), "Hulk death support keys must align to the 50ms Minecraft tick"
                       assert {"root", "torso", "head", "arm_left", "arm_right", "leg_left", "leg_right"}.issubset(death_tracks), "Hulk death must articulate hips, upper body, head, arms, and legs"
+                      assert all(len([k for k in animator["keyframes"] if k["channel"] == "rotation"]) == 37 for animator in death_tracks.values()), "Hulk death rotation tracks must contain 37 tick-aligned samples"
                       assert group_by_name["shirt_trim"]["uuid"] not in clips["walk"]["animators"], "Shirt trim must inherit torso animation, not be double-rotated"
                       gait = next(a for a in model["animations"] if a["name"] == "walk")
                       assert group_by_name["shoe_left"]["uuid"] not in gait["animators"], "Hulk feet must inherit leg motion"
