@@ -26,6 +26,14 @@ jobs:
         run: bash ci/extract_vanilla_zombie_texture.sh
       - name: Build Paper plugin
         run: mvn -B -ntp -DskipTests package
+      - name: Render upright Crawler crawl, attack and damage GIFs from Blockbench
+        run: |
+          python3 -m venv .preview-venv
+          .preview-venv/bin/python -m pip install --quiet --no-cache-dir Pillow
+          .preview-venv/bin/python ci/render_crawler_gifs.py \
+            --model src/main/resources/bettermodel/models/deadstreets_crawler.bbmodel \
+            --texture src/main/resources/bettermodel/zombie_base.png \
+            --output-dir preview/crawler
       - name: Verify optional BetterModel integration and packaged Blockbench assets
         run: |
           python3 - <<'PY'
@@ -683,5 +691,12 @@ jobs:
         with:
           name: DeadStreets-R41-test-build
           path: dist/DeadStreets-R41-delivery.zip
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload Crawler animation GIF previews
+        uses: actions/upload-artifact@v4
+        with:
+          name: DeadStreets-R49-Crawler-GIFs
+          path: preview/crawler/Crawler_*.gif
           if-no-files-found: error
           retention-days: 30
