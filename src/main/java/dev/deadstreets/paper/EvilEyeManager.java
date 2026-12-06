@@ -5,7 +5,6 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.World;
-import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.NamespacedKey;
@@ -62,7 +61,7 @@ final class EvilEyeManager {
      * Activates the single server-wide ward. A second player cannot consume another
      * pendant while this effect remains active.
      */
-    boolean activate(Player user) {
+    boolean activate() {
         if (active()) return false;
         World clock = clockWorld();
         if (clock == null) {
@@ -77,8 +76,8 @@ final class EvilEyeManager {
         persist();
 
         if (plugin.bloodMoon() != null) plugin.bloodMoon().skipForEvilEye();
-        plugin.getLogger().info("Evil Eye activated by " + user.getName()
-                + "; new hordes and Blood Moons suppressed for " + days + " Minecraft days.");
+        plugin.getLogger().info("Evil Eye activated; new hordes are suppressed for "
+                + days + " Minecraft days and the next Blood Moon is skipped.");
         return true;
     }
 
