@@ -99,9 +99,13 @@ final class HulkManager {
     boolean hasEquipment(Zombie zombie) {
         var equipment = zombie.getEquipment();
         if (equipment == null) return false;
-        return equipment.getHelmet() != null || equipment.getChestplate() != null
-                || equipment.getLeggings() != null || equipment.getBoots() != null
-                || equipment.getItemInMainHand() != null || equipment.getItemInOffHand() != null;
+        return hasItem(equipment.getHelmet()) || hasItem(equipment.getChestplate())
+                || hasItem(equipment.getLeggings()) || hasItem(equipment.getBoots())
+                || hasItem(equipment.getItemInMainHand()) || hasItem(equipment.getItemInOffHand());
+    }
+
+    private static boolean hasItem(org.bukkit.inventory.ItemStack item) {
+        return item != null && !item.getType().isAir() && item.getAmount() > 0;
     }
 
     /**
