@@ -3,6 +3,7 @@ package dev.deadstreets.core;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -11,19 +12,23 @@ import java.util.Set;
  * the imported bone names. UV matching remains a fallback for fully obfuscated packs.
  */
 public final class BetterModelPartIdentity {
-    private static final List<String> PARTS = List.of(
-            "head", "torso",
-            "arm_left", "arm_right",
-            "leg_left", "leg_right",
-            "shirt_trim", "shoe_left", "shoe_right"
+    private static final Map<String, List<String>> PARTS_BY_MODEL = Map.of(
+            "deadstreets_crawler", List.of(
+                    "head", "torso", "arm_left", "arm_right",
+                    "leg_left", "leg_right", "shirt_trim"
+            ),
+            "deadstreets_hulk", List.of(
+                    "head", "torso", "arm_left", "arm_right",
+                    "leg_left", "leg_right", "shirt_trim", "shoe_left", "shoe_right"
+            )
     );
 
     private BetterModelPartIdentity() {}
 
     public static Set<String> expectedItemIds() {
         LinkedHashSet<String> ids = new LinkedHashSet<>();
-        for (String model : new String[]{"deadstreets_crawler", "deadstreets_hulk"}) {
-            for (String part : PARTS) ids.add(model + "_" + part);
+        for (Map.Entry<String, List<String>> model : PARTS_BY_MODEL.entrySet()) {
+            for (String part : model.getValue()) ids.add(model.getKey() + "_" + part);
         }
         return Collections.unmodifiableSet(ids);
     }
