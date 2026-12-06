@@ -186,18 +186,18 @@ special-infected:
       rotten-flesh: {min: 8, max: 19}
       # Deliberately only one or two bones.
       bones: {min: 1, max: 2}
-      # One weighted salvage result per Hulk. Weights total 100 (percentage odds).
-      # Materials are practical, scavenged supplies rather than fantasy treasure.
+      # Independent chances: more than one practical salvage material can drop.
       salvage:
-        - {item: COAL, weight: 20, min: 2, max: 5}
-        - {item: COPPER_INGOT, weight: 18, min: 1, max: 3}
-        - {item: LEATHER, weight: 16, min: 2, max: 4}
-        - {item: STRING, weight: 14, min: 2, max: 5}
-        - {item: IRON_INGOT, weight: 10, min: 1, max: 2}
-        - {item: GUNPOWDER, weight: 8, min: 1, max: 2}
-        - {item: REDSTONE, weight: 7, min: 1, max: 3}
-        - {item: GOLD_NUGGET, weight: 4, min: 1, max: 2}
-        - {item: FLINT, weight: 3, min: 1, max: 2}
+        - {item: COAL, chance: 0.35, min: 2, max: 5}
+        - {item: COPPER_INGOT, chance: 0.25, min: 1, max: 3}
+        - {item: LEATHER, chance: 0.20, min: 2, max: 4}
+        - {item: STRING, chance: 0.20, min: 2, max: 5}
+        - {item: IRON_INGOT, chance: 0.15, min: 1, max: 2}
+        - {item: GUNPOWDER, chance: 0.10, min: 1, max: 2}
+        - {item: REDSTONE, chance: 0.08, min: 1, max: 3}
+        - {item: GOLD_NUGGET, chance: 0.04, min: 1, max: 2}
+        - {item: FLINT, chance: 0.10, min: 1, max: 2}
+
   crawler:
     enabled: true
     spawn-chance: 0.02
