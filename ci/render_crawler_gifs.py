@@ -257,8 +257,14 @@ class CrawlerRenderer:
             if any(group.get("visibility", True) is False and group.get("name") not in visible_groups
                    for group in chain):
                 continue
+            mirror_uv = any(group.get("mirror_uv", False) for group in chain)
             for face_name, make_vertices in FACE_VERTICES.items():
-                face = element.get("faces", {}).get(face_name)
+                uv_face_name = face_name
+                if mirror_uv and face_name == "east":
+                    uv_face_name = "west"
+                elif mirror_uv and face_name == "west":
+                    uv_face_name = "east"
+                face = element.get("faces", {}).get(uv_face_name)
                 if not face or "uv" not in face:
                     continue
                 uv = [float(v) for v in face["uv"]]
@@ -273,11 +279,11 @@ class CrawlerRenderer:
                 projected = [self.project(p) for p in vertices]
                 all_projected.extend(projected)
                 depth = sum(p[2] for p in projected) / 4.0
-                rendered.append((depth, projected, uv, element["name"], face_name))
+                rendered.append((depth, projected, uv, element["name"], face_name, mirror_uv))
         return rendered, all_projected
 
     def draw_face(self, canvas, face_record, scale, centre_x, min_y, floor_y):
-        _, projected, uv, element_name, face_name = face_record
+        _, projected, uv, element_name, face_name, mirror_uv = face_record
         destination = [
             (canvas.size[0]/2 + (p[0] - centre_x) * scale,
              floor_y - (p[1] - min_y) * scale)
@@ -285,6 +291,8 @@ class CrawlerRenderer:
         ]
         u0,v0,u1,v1 = uv
         crop = self.texture.crop((int(round(u0)),int(round(v0)),int(round(u1)),int(round(v1))))
+        if mirror_uv:
+            crop = crop.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
         if crop.width < 1 or crop.height < 1:
             return
         w,h = crop.size
