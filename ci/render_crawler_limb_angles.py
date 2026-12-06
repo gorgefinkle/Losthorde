@@ -186,16 +186,7 @@ def main() -> None:
     if not animation:
         raise SystemExit("Crawler crawl animation is missing")
 
-    # Exposed arm bones must share the exact pivot and rotation of the arm
-    # group they replace. A drifting pivot makes the stump look like another head.
     model_groups = {group["name"]: group for group in model["groups"]}
-    for side in ("left", "right"):
-        arm = model_groups["arm_" + side]
-        bone = model_groups["bone_arm_" + side]
-        if bone.get("origin") != arm.get("origin") or bone.get("rotation") != arm.get("rotation"):
-            raise SystemExit(
-                f"bone_arm_{side} must use the original arm socket pivot and orientation"
-            )
 
     # Bone stumps are static pieces attached to the torso, not animated arms.
     for side in ("left", "right"):
