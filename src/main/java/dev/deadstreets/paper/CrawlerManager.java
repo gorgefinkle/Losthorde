@@ -6,6 +6,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.NamespacedKey;
 import org.bukkit.attribute.Attribute;
@@ -24,11 +25,26 @@ final class CrawlerManager implements Listener {
     private final DeadStreetsPlugin plugin;
     private final NamespacedKey crawlerKey;
     private final Map<UUID, Long> attackCooldowns = new HashMap<>();
+    private final Map<UUID, Long> damageCooldowns = new HashMap<>();
 
     CrawlerManager(DeadStreetsPlugin plugin) {
         this.plugin = plugin;
         this.crawlerKey = new NamespacedKey(plugin, "special_infected_crawler_v1");
         Bukkit.getPluginManager().registerEvents(this, plugin);
+    }
+
+    /** Play a short articulated flinch when the Crawler takes real damage. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onCrawlerDamaged(EntityDamageEvent event) {
+        if (!(event.getEntity() instanceof Zombie zombie) || !isCrawler(zombie)
+                || event.getFinalDamage() <= 0.0) return;
+        var models = plugin.models();
+        if (models == null) return;
+        long now = System.currentTimeMillis();
+        Long previous = damageCooldowns.get(zombie.getUniqueId());
+        if (previous != null && now - previous < 180L) return;
+        damageCooldowns.put(zombie.getUniqueId(), now);
+        models.playOneShot(zombie, "damage");
     }
 
     /** Play the Crawler's lunge/strike one-shot after a real melee hit. */
@@ -47,7 +63,10 @@ final class CrawlerManager implements Listener {
 
     @EventHandler
     public void onCrawlerDeath(EntityDeathEvent event) {
-        if (event.getEntity() instanceof Zombie zombie) attackCooldowns.remove(zombie.getUniqueId());
+        if (event.getEntity() instanceof Zombie zombie) {
+            attackCooldowns.remove(zombie.getUniqueId());
+            damageCooldowns.remove(zombie.getUniqueId());
+        }
     }
 
     boolean enabled() { return plugin.getConfig().getBoolean("special-infected.crawler.enabled", true); }
