@@ -206,8 +206,8 @@ def main() -> None:
     output_dir = Path(args.output_dir)
     manifest = []
     variants = (
-        ("arm_left", "bone_arm_left", [-3.3, 20.0, 0.0], -1.0),
-        ("arm_right", "bone_arm_right", [3.3, 20.0, 0.0], 1.0),
+        ("arm_left", "bone_arm_left", [-4.0, 20.5, 0.0], -1.0),
+        ("arm_right", "bone_arm_right", [4.0, 20.5, 0.0], 1.0),
         ("leg_left", "bone_leg_left", [-2.0, 13.5, 0.0], -1.0),
         ("leg_right", "bone_leg_right", [2.0, 13.5, 0.0], 1.0),
     )
