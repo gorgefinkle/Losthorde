@@ -310,6 +310,7 @@ final class BloodMoonManager {
         state.endsAtWorldTime = 0L;
         state.wavesSent = 0;
         state.nextWaveAtWorldTime = 0L;
+        saveState();
     }
 
     private void begin(World world, WorldEvent state, long day) {
