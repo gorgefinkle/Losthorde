@@ -149,7 +149,23 @@ jobs:
                               times = [float(k["time"]) for k in animator["keyframes"]]
                               assert times == sorted(times) and times[0] == 0.0 and abs(times[-1] - clip["length"]) < 1e-4, f"Hulk {clip_name}/{animator['name']} keyframes must cover the full clip"
                       assert {"head", "torso", "arm_left", "arm_right"}.issubset({a["name"] for a in clips["damage"]["animators"].values()}), "Hulk hurt reaction must animate upper body"
-                      assert "arm_right" in {a["name"] for a in clips["attack"]["animators"].values()}, "Hulk attack must animate the striking arm"
+                      attack_tracks = {a["name"]: a for a in clips["attack"]["animators"].values()}
+                      assert {"arm_left", "arm_right"}.issubset(attack_tracks), "Hulk attack must raise and slam both arms"
+                      def attack_key_at(track, time):
+                          return min(track["keyframes"], key=lambda k: abs(float(k["time"]) - time))["data_points"][0]
+                      attack_left_up = attack_key_at(attack_tracks["arm_left"], 0.36)
+                      attack_right_up = attack_key_at(attack_tracks["arm_right"], 0.36)
+                      assert abs(float(attack_left_up["z"]) + 150) < 1e-5 and abs(float(attack_right_up["z"]) - 150) < 1e-5, "Hulk attack must raise both arms overhead together"
+                      attack_left_slam = attack_key_at(attack_tracks["arm_left"], 0.48)
+                      attack_right_slam = attack_key_at(attack_tracks["arm_right"], 0.48)
+                      assert float(attack_left_slam["x"]) >= 30 and float(attack_right_slam["x"]) >= 30, "Hulk attack must drive both arms down in the slam"
+                      assert abs(float(attack_left_slam["z"])) <= 20 and abs(float(attack_right_slam["z"])) <= 20, "Hulk attack arms must return from overhead during the slam"
+                      death_tracks = {a["name"]: a for a in clips["death"]["animators"].values()}
+                      assert "root" in death_tracks, "Hulk death must rotate the whole rig, not hinge only at the waist"
+                      sole_floor = min(elements["shoe_left"]["from"][1], elements["shoe_right"]["from"][1])
+                      assert abs(float(group_by_name["root"]["origin"][1]) - sole_floor) < 0.05, "Hulk death root pivot must be at floor/ankle height for a full backward fall"
+                      death_root_keys = death_tracks["root"]["keyframes"]
+                      assert float(death_root_keys[-1]["data_points"][0]["x"]) >= 85, "Hulk death must finish lying backward on its back"
                       assert group_by_name["shirt_trim"]["uuid"] not in clips["walk"]["animators"], "Shirt trim must inherit torso animation, not be double-rotated"
                       gait = next(a for a in model["animations"] if a["name"] == "walk")
                       assert group_by_name["shoe_left"]["uuid"] not in gait["animators"], "Hulk feet must inherit leg motion"
@@ -199,6 +215,9 @@ jobs:
                       })
                   for element_name, uv in expected_uvs.items():
                       assert elements[element_name]["faces"]["north"]["uv"] == uv, f"{path} {element_name} is not mapped to the vanilla zombie atlas"
+                  if animation == "walk":
+                      for shoe_name in ("shoe_left", "shoe_right"):
+                          assert elements[shoe_name]["faces"]["down"]["uv"] == [4, 30, 8, 32], f"{path} {shoe_name} sole must use dark gray sole pixels, not the blue trouser atlas region"
                   if animation == "walk":
                       arm_skin_spans = {
                           "arm_left": (24, 28), "arm_right": (24, 28),
