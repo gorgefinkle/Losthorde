@@ -198,6 +198,12 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
             crawlers.prepareTest(crawler);
             crawlers.refresh(crawler);
             if (!crawler.isAdult()) throw new IllegalStateException("Crawler must be an adult zombie so its model uses the aliased adult zombie texture");
+            if (models.assetsLoaded() && !models.playOneShot(crawler, "attack")) {
+                throw new IllegalStateException("BetterModel rejected the Crawler attack one-shot animation");
+            }
+            if (models.assetsLoaded()) {
+                getLogger().info("BetterModel Crawler attack animation API smoke test passed.");
+            }
             if (!HordeWaypointPackets.selfTest()) {
                 throw new IllegalStateException("Paper 26.2 native virtual position waypoint TRACK/UPDATE/UNTRACK packet factories are not available");
             }
