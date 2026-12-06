@@ -102,6 +102,11 @@ for i in range(181):
     assert all(math.isfinite(v) for point in head_points for v in point), f"Invalid head transform at {t:.2f}s"
     head_extent=[max(p[j] for p in head_points)-min(p[j] for p in head_points) for j in range(3)]
     assert sum(v>0.05 for v in head_extent)>=2, f"Head collapses at {t:.2f}s"
+    for element in model["elements"]:
+        points=element_corners(element,t)
+        assert all(math.isfinite(v) for point in points for v in point), f"{element['name']} has an invalid transform at {t:.2f}s"
+        extent=[max(p[j] for p in points)-min(p[j] for p in points) for j in range(3)]
+        assert sum(v>0.05 for v in extent)>=2, f"{element['name']} collapses at {t:.2f}s"
 bind_floor=element_lows(0.)[0][0]
 contact_088=element_lows(.88)
 contact_096=element_lows(.96)
