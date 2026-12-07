@@ -1,4 +1,21 @@
-# Dead Streets R06: experimental migrating hordes, persistent walker spawners, opt-in Metropolis flags.
+# Dead Streets R07: persistent zombie bite infection, managed walkers and experimental hordes.
+
+infection:
+  enabled: true
+  # Chance is applied on each damaging zombie melee hit. Rates are percentages, not fractions.
+  chance:
+    ordinary-percent: 1.0
+    managed-percent: 1.5
+    drowned-percent: 2.5
+    husk-percent: 3.5
+    horde-percent: 5.0
+    crawler-percent: 10.0
+  poison:
+    # Infection persists until treated. This is only the poison-effect refresh window.
+    amplifier: 0
+    effect-duration-ticks: 300
+    refresh-interval-ticks: 100
+
 spawners:
   enabled: true
   activation-radius: 16

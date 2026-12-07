@@ -55,6 +55,7 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
     private PopulationManager population;
     private HordeManager hordes;
     private WalkerBudget walkerBudget;
+    private InfectionManager infection;
     private final ObservationGuard observation = new ObservationGuard();
     private final Map<UUID,Integer> observerTickByWorld = new HashMap<>();
     ObservationGuard observation() { return observation; }
@@ -88,19 +89,27 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
         spawners = new SpawnerManager(this);
         population = new PopulationManager(this);
         hordes = new HordeManager(this);
+        infection = new InfectionManager(this);
         Bukkit.getPluginManager().registerEvents(this, this);
+        infection.start();
         Objects.requireNonNull(getCommand("deadstreets"), "deadstreets command").setExecutor(this);
         spawners.start();
         refreshLoadedZombies();
         population.start();
         hordes.start();
-        getLogger().info("R06: repaired experimental horde arrival, observation and durable quotas; opt-in.");
+        getLogger().info("R07: persistent zombie bite infection enabled; R06 horde arrival, observation and durable quotas retained.");
     }
     @Override public void onDisable() {
         if (spawners != null) spawners.stop();
         if (population != null) population.stop();
         if (hordes != null) hordes.stop();
+        if (infection != null) infection.stop();
         if (walkerBudget != null) walkerBudget.stop();
+    }
+    /** Mark a zombie model as a high-risk crawler for bite-infection chance purposes. */
+    public void markCrawlerInfectious(Zombie zombie) {
+        if (zombie == null) throw new IllegalArgumentException("zombie is required");
+        zombie.getPersistentDataContainer().set(new NamespacedKey(this, "crawler_infectious"), PersistentDataType.BYTE, (byte) 1);
     }
     public void markWalker(Zombie zombie) {
         zombie.getPersistentDataContainer().set(walkerTag, PersistentDataType.BYTE, (byte) 1);
@@ -204,7 +213,7 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
     }
     @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (args.length == 0 || args[0].equalsIgnoreCase("status")) {
-            sender.sendMessage(ChatColor.GRAY + "Dead Streets R06 | managed spawners: " + spawners.size()
+            sender.sendMessage(ChatColor.GRAY + "Dead Streets R07 | infection=" + (getConfig().getBoolean("infection.enabled",true) ? "enabled" : "disabled") + " | managed spawners: " + spawners.size()
                 + " | quota="+walkerBudget.reserved()+"/"+walkerBudget.maximum()+" denied="+walkerBudget.denied()+" | " + hordes.status() + " | Metropolis: " + (population.enabled()?population.status():"activation disabled"));
             return true;
         }

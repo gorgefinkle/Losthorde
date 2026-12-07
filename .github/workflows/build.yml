@@ -16,3 +16,10 @@ jobs:
         run: bash test_core.sh
       - name: Build Paper plugin
         run: mvn -B -ntp -DskipTests package
+      - name: Upload Paper plugin JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: DeadStreets_R07
+          path: target/DeadStreets_R07.jar
+          if-no-files-found: error
+          retention-days: 14
