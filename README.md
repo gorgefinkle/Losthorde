@@ -1,4 +1,4 @@
-# Dead Streets R09
+# Dead Streets R10
 
 Paper 26.2 / Java 25 zombie gameplay, player bite infection, crawler death loot, and optional Metropolis population integration.
 
@@ -6,7 +6,7 @@ Paper 26.2 / Java 25 zombie gameplay, player bite infection, crawler death loot,
 
 - A damaging zombie melee hit makes an independent infection roll on that hit. The system stores infection on the **player**, not on the zombie.
 - Default per-hit chances are 1% for ordinary zombies, 1.5% for managed walkers, 2.5% for drowned, 3.5% for husks, and 5% for horde zombies. There is no crawler-specific infection profile.
-- Infection persists across logout, restart, death, and respawn. The poison effect is refreshed while the player's infection flag remains active; infection does not silently time out.
+- Infection is stored on the player and survives logout or server restart while they are alive. **Death clears the infection immediately**, including its stored flag and poison effect; respawning does not restore it.
 - The player receives an infection title and chat instructions. Returning infected players receive the instructions again.
 - Drinking a vanilla Milk Bucket clears infection. Right-clicking an Antibiotics item also clears it.
 - Antibiotics use the existing legacy item signature (`PUMPKIN_SEEDS` named `Antibiotics`). Dead Streets creates and recognizes this item itself; no new LOSTLootz JAR, API, or plugin dependency is required.
@@ -30,9 +30,9 @@ Crawler loot is triggered by a crawler's **death**, independently of the player'
 
 ## Build and tests
 
-Run `bash test_core.sh` with Java 25. For a Paper 26.2 compile, run `mvn -B -ntp -DskipTests package`. The resulting JAR is `target/DeadStreets_R09.jar`.
+Run `bash test_core.sh` with Java 25. For a Paper 26.2 compile, run `mvn -B -ntp -DskipTests package`. The resulting JAR is `target/DeadStreets_R10.jar`.
 
-The GitHub Actions workflow runs the core harness, compiles the Paper plugin, and uploads `DeadStreets_R09.jar` as the `DeadStreets_R09` workflow artifact.
+The GitHub Actions workflow runs the core harness, compiles the Paper plugin, and uploads `DeadStreets_R10.jar` as the `DeadStreets_R10` workflow artifact.
 
 For offline local compilation, use `build_offline.sh` with `PAPER_API_JAR` set to a resolved Paper API JAR and `JAVA_HOME` set to Java 25. The script embeds only compiled plugin code and config, not the API dependency.
 
