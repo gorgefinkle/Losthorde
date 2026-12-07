@@ -56,6 +56,7 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
     private HordeManager hordes;
     private WalkerBudget walkerBudget;
     private InfectionManager infection;
+    private CrawlerLootManager crawlerLoot;
     private final ObservationGuard observation = new ObservationGuard();
     private final Map<UUID,Integer> observerTickByWorld = new HashMap<>();
     ObservationGuard observation() { return observation; }
@@ -92,21 +93,23 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
         infection = new InfectionManager(this);
         Bukkit.getPluginManager().registerEvents(this, this);
         infection.start();
+        crawlerLoot = new CrawlerLootManager(this);
         Objects.requireNonNull(getCommand("deadstreets"), "deadstreets command").setExecutor(this);
         spawners.start();
         refreshLoadedZombies();
         population.start();
         hordes.start();
-        getLogger().info("R07: persistent zombie bite infection enabled; R06 horde arrival, observation and durable quotas retained.");
+        getLogger().info("R08: persistent bite infection and crawler death loot enabled; R06 horde arrival, observation and durable quotas retained.");
     }
     @Override public void onDisable() {
         if (spawners != null) spawners.stop();
         if (population != null) population.stop();
         if (hordes != null) hordes.stop();
         if (infection != null) infection.stop();
+        if (crawlerLoot != null) crawlerLoot.stop();
         if (walkerBudget != null) walkerBudget.stop();
     }
-    /** Mark a zombie model as a high-risk crawler for bite-infection chance purposes. */
+    /** Mark a crawler model for its per-hit infection profile and crawler-specific death loot. */
     public void markCrawlerInfectious(Zombie zombie) {
         if (zombie == null) throw new IllegalArgumentException("zombie is required");
         zombie.getPersistentDataContainer().set(new NamespacedKey(this, "crawler_infectious"), PersistentDataType.BYTE, (byte) 1);

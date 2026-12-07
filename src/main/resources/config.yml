@@ -16,6 +16,13 @@ infection:
     effect-duration-ticks: 300
     refresh-interval-ticks: 100
 
+crawler-loot:
+  enabled: true
+  # Independent rolls per crawler death. Category probabilities are configurable percentages.
+  common-chance-percent: 55.0
+  medical-chance-percent: 6.0
+  rare-chance-percent: 1.0
+
 spawners:
   enabled: true
   activation-radius: 16
