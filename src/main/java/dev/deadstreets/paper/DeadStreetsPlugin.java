@@ -58,6 +58,7 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
     private WalkerBudget walkerBudget;
     private InfectionManager infection;
     private CrawlerLootManager crawlerLoot;
+    private PoppersManager poppers;
     private final ObservationGuard observation = new ObservationGuard();
     private final Map<UUID,Integer> observerTickByWorld = new HashMap<>();
     ObservationGuard observation() { return observation; }
@@ -96,12 +97,13 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
         Bukkit.getPluginManager().registerEvents(this, this);
         infection.start();
         crawlerLoot = new CrawlerLootManager(this);
+        poppers = new PoppersManager(this);
         Objects.requireNonNull(getCommand("deadstreets"), "deadstreets command").setExecutor(this);
         spawners.start();
         refreshLoadedZombies();
         population.start();
         hordes.start();
-        getLogger().info("R10: independent player bite infection and crawler death loot enabled; R06 horde arrival, observation and durable quotas retained.");
+        getLogger().info("R11: independent player bite infection and crawler death loot enabled; R06 horde arrival, observation and durable quotas retained.");
     }
     @Override public void onDisable() {
         if (spawners != null) spawners.stop();
@@ -117,10 +119,14 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
         zombie.getPersistentDataContainer().set(crawlerLootTag, PersistentDataType.BYTE, (byte) 1);
     }
     public void markWalker(Zombie zombie) {
+        markWalker(zombie, true);
+    }
+    void markWalker(Zombie zombie, boolean allowPopperRoll) {
         zombie.getPersistentDataContainer().set(walkerTag, PersistentDataType.BYTE, (byte) 1);
         zombie.setPersistent(true);
         zombie.setRemoveWhenFarAway(false);
         if (getConfig().getBoolean("zombies.never-burn-in-daylight",true)) zombie.setShouldBurnInDay(false);
+        if (allowPopperRoll && poppers != null) poppers.maybeMark(zombie);
     }
     private boolean isOurs(Zombie zombie) {return isManagedWalker(zombie);}
     @EventHandler public void onSpawn(CreatureSpawnEvent event) {
@@ -177,7 +183,10 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
     @EventHandler public void onZombieDeath(EntityDeathEvent event) {
         if(event.getEntity() instanceof Zombie zombie) {
             hordes.onZombieDeath(zombie);
+            // Release the dead walker's quota before a Popper attempts to replace it
+            // with its guaranteed single crawler offspring.
             walkerBudget.onDeath(zombie);
+            if (poppers != null) poppers.onDeath(zombie);
         }
     }
     @EventHandler public void onQuit(PlayerQuitEvent event) { hordes.forgetPlayer(event.getPlayer().getUniqueId());observation.forget(event.getPlayer().getUniqueId()); }
@@ -218,7 +227,7 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
     }
     @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (args.length == 0 || args[0].equalsIgnoreCase("status")) {
-            sender.sendMessage(ChatColor.GRAY + "Dead Streets R10 | infection=" + (getConfig().getBoolean("infection.enabled",true) ? "enabled" : "disabled") + " | managed spawners: " + spawners.size()
+            sender.sendMessage(ChatColor.GRAY + "Dead Streets R11 | infection=" + (getConfig().getBoolean("infection.enabled",true) ? "enabled" : "disabled") + " | managed spawners: " + spawners.size()
                 + " | quota="+walkerBudget.reserved()+"/"+walkerBudget.maximum()+" denied="+walkerBudget.denied()+" | " + hordes.status() + " | Metropolis: " + (population.enabled()?population.status():"activation disabled"));
             return true;
         }
