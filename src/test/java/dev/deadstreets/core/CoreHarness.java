@@ -75,6 +75,6 @@ public final class CoreHarness {
         catch(IllegalArgumentException expected) { assertions++; }
         try { InfectionRules.rollSucceeds(1.0,100.0); throw new AssertionError("infection roll validation"); }
         catch(IllegalArgumentException expected) { assertions++; }
-        System.out.println("PASS " + assertions + " Dead Streets R09 core assertions, JDK " + Runtime.version());
+        System.out.println("PASS " + assertions + " Dead Streets R10 core assertions, JDK " + Runtime.version());
     }
 }
