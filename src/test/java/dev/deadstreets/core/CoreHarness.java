@@ -61,6 +61,21 @@ public final class CoreHarness {
         check(PopulationPlan.activationKey(multi).equals(PopulationPlan.activationKey(multi)),"persistent marker key stable");
         try {PopulationPlan.inChunk(multi,generous,0,0,10);throw new AssertionError("missing limit");}
         catch(IllegalArgumentException expected){assertions++;}
-        System.out.println("PASS " + assertions + " Dead Streets R03 core assertions, JDK " + Runtime.version());
+        var infectionChances = new InfectionRules.Chances(1.0,1.5,2.5,3.5,5.0,10.0);
+        check(InfectionRules.chancePercent(InfectionRules.Profile.ORDINARY,infectionChances)==1.0,"ordinary infection stays rare");
+        check(InfectionRules.chancePercent(InfectionRules.Profile.MANAGED,infectionChances)>infectionChances.ordinary(),"managed walkers are riskier");
+        check(InfectionRules.chancePercent(InfectionRules.Profile.DROWNED,infectionChances)>infectionChances.managed(),"drowned are riskier than managed walkers");
+        check(InfectionRules.chancePercent(InfectionRules.Profile.HUSK,infectionChances)>infectionChances.drowned(),"husks are riskier than drowned");
+        check(InfectionRules.chancePercent(InfectionRules.Profile.HORDE,infectionChances)>infectionChances.husk(),"horde walkers are riskier than husks");
+        check(InfectionRules.chancePercent(InfectionRules.Profile.CRAWLER,infectionChances)>infectionChances.horde(),"crawlers have the highest infection chance");
+        check(!InfectionRules.rollSucceeds(1.0,1.0),"chance boundary does not infect");
+        check(InfectionRules.rollSucceeds(1.0,0.999),"roll below chance infects");
+        check(!InfectionRules.rollSucceeds(0.0,0.0),"zero chance never infects");
+        check(InfectionRules.rollSucceeds(100.0,99.999),"100 percent chance always infects");
+        try { new InfectionRules.Chances(101,1,1,1,1,1); throw new AssertionError("infection chance validation"); }
+        catch(IllegalArgumentException expected) { assertions++; }
+        try { InfectionRules.rollSucceeds(1.0,100.0); throw new AssertionError("infection roll validation"); }
+        catch(IllegalArgumentException expected) { assertions++; }
+        System.out.println("PASS " + assertions + " Dead Streets R07 core assertions, JDK " + Runtime.version());
     }
 }
