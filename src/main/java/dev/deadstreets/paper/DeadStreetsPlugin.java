@@ -175,6 +175,7 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
         for (var world : Bukkit.getWorlds()) for (var chunk : world.getLoadedChunks()) refreshExistingZombies(chunk);
     }
     @EventHandler public void onEntitiesLoad(EntitiesLoadEvent event) {
+        if (poppers != null) poppers.onChunkLoad(event.getChunk());
         population.onEntitiesLoad(event.getChunk());
         hordes.onEntitiesLoad(event.getChunk());
         // Entity chunks can finish loading after the block-chunk event. Still require
