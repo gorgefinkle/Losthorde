@@ -3,20 +3,15 @@ package dev.deadstreets.paper;
 import dev.deadstreets.core.PopperRules;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
+import org.bukkit.Chunk;
 import org.bukkit.Location;
-import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.block.Block;
 import org.bukkit.entity.CaveSpider;
 import org.bukkit.entity.Entity;
-import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Zombie;
-import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
-import org.bukkit.util.Transformation;
-import org.joml.Quaternionf;
-import org.joml.Vector3f;
 
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -25,12 +20,23 @@ final class PoppersManager {
     private static final int MAX_SPIDERS = 4;
     private final DeadStreetsPlugin plugin;
     private final NamespacedKey popperKey;
-    private final NamespacedKey bellyKey;
+    private final NamespacedKey legacyBellyKey;
+    private final PoppersModelBridge modelBridge;
 
     PoppersManager(DeadStreetsPlugin plugin) {
         this.plugin = plugin;
         this.popperKey = new NamespacedKey(plugin, "popper_v1");
-        this.bellyKey = new NamespacedKey(plugin, "popper_belly_v1");
+        this.legacyBellyKey = new NamespacedKey(plugin, "popper_belly_v1");
+        PoppersModelBridge bridge;
+        try {
+            bridge = new PoppersModelBridge(plugin);
+        } catch (LinkageError | RuntimeException error) {
+            // BetterModel is optional. Infection, loot, explosions and offspring must still work.
+            plugin.getLogger().warning("BetterModel API unavailable; Poppers will use their vanilla fallback appearance: "
+                    + error.getMessage());
+            bridge = null;
+        }
+        this.modelBridge = bridge;
     }
 
     boolean isPopper(Zombie zombie) {
@@ -55,14 +61,32 @@ final class PoppersManager {
         zombie.addScoreboardTag("deadstreets:popper");
         zombie.setCustomName(ChatColor.DARK_GREEN + "POPPER");
         zombie.setCustomNameVisible(true);
-        setAttribute(zombie, Attribute.SCALE, 1.28);
+        configurePopper(zombie, true);
+    }
+
+    /** Reattaches models and restores attributes for persistent Poppers after chunk loads. */
+    void onChunkLoad(Chunk chunk) {
+        if (chunk == null || !chunk.isEntitiesLoaded()) return;
+        for (Entity entity : chunk.getEntities()) {
+            if (!(entity instanceof Zombie zombie) || !isPopper(zombie)) continue;
+            zombie.addScoreboardTag("deadstreets:popper");
+            zombie.setCustomName(ChatColor.DARK_GREEN + "POPPER");
+            zombie.setCustomNameVisible(true);
+            configurePopper(zombie, false);
+        }
+    }
+
+    private void configurePopper(Zombie zombie, boolean fillHealth) {
+        // R11's temporary slime-ball passenger is stripped during migration to the real model.
+        removeLegacyBelly(zombie);
+        setAttribute(zombie, Attribute.SCALE, 1.08);
         setAttribute(zombie, Attribute.MAX_HEALTH, 40.0);
         setAttribute(zombie, Attribute.MOVEMENT_SPEED, 0.155);
         setAttribute(zombie, Attribute.KNOCKBACK_RESISTANCE, 0.45);
         var maxHealth = zombie.getAttribute(Attribute.MAX_HEALTH);
-        if (maxHealth != null) zombie.setHealth(Math.min(maxHealth.getValue(), 40.0));
+        if (fillHealth && maxHealth != null) zombie.setHealth(maxHealth.getValue());
         zombie.setCanPickupItems(false);
-        addBloatedBelly(zombie);
+        if (modelBridge != null) modelBridge.attach(zombie);
     }
 
     private static void setAttribute(Zombie zombie, Attribute attribute, double value) {
@@ -70,34 +94,34 @@ final class PoppersManager {
         if (instance != null) instance.setBaseValue(value);
     }
 
-    /**
-     * A scaled slime-ball ItemDisplay rides low on the zombie's torso, giving the vanilla
-     * zombie a swollen, wet-looking belly without requiring a resource pack or new mob AI.
-     */
-    private void addBloatedBelly(Zombie zombie) {
-        ItemDisplay belly = zombie.getWorld().spawn(zombie.getLocation(), ItemDisplay.class, display -> {
-            display.getPersistentDataContainer().set(bellyKey, PersistentDataType.BYTE, (byte) 1);
-            display.setItemStack(new ItemStack(Material.SLIME_BALL));
-            display.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.FIXED);
-            display.setTransformation(new Transformation(
-                    new Vector3f(0.0f, -0.85f, 0.0f),
-                    new Quaternionf(),
-                    new Vector3f(2.15f, 2.0f, 1.8f),
-                    new Quaternionf()));
-            display.setPersistent(true);
-            display.setInvulnerable(true);
-            display.setGravity(false);
-            display.setViewRange(1.0f);
-        });
-        if (!zombie.addPassenger(belly)) belly.remove();
+    private void removeLegacyBelly(Zombie zombie) {
+        for (Entity passenger : zombie.getPassengers()) {
+            if (isLegacyBelly(passenger)) passenger.remove();
+        }
+        // Paper may already have ejected passengers by the time a chunk/death lifecycle event runs.
+        for (Entity nearby : zombie.getWorld().getNearbyEntities(zombie.getLocation(), 2.5, 2.5, 2.5)) {
+            if (nearby != zombie && isLegacyBelly(nearby)) nearby.remove();
+        }
     }
 
-    /** This is called only from the zombie's death event: there is no fuse or proximity trigger. */
+    private boolean isLegacyBelly(Entity entity) {
+        Byte marked = entity.getPersistentDataContainer().get(legacyBellyKey, PersistentDataType.BYTE);
+        return marked != null && marked == (byte) 1;
+    }
+
+    /** Called only from EntityDeathEvent: the death animation, if available, then detonation. */
     void onDeath(Zombie zombie) {
         if (!isPopper(zombie)) return;
-        removeBelly(zombie);
-
         Location origin = zombie.getLocation().clone();
+        removeLegacyBelly(zombie);
+        if (modelBridge != null) modelBridge.detach(zombie);
+
+        Runnable detonate = () -> detonateAndSpawn(origin);
+        if (modelBridge != null && modelBridge.playDeathAnimation(origin, detonate)) return;
+        detonate.run();
+    }
+
+    private void detonateAndSpawn(Location origin) {
         float power = (float) plugin.getConfig().getDouble("poppers.explosion-power", 2.5);
         if (!Float.isFinite(power) || power < 0.0f || power > 8.0f) {
             plugin.getLogger().warning("Invalid poppers.explosion-power; using 2.5.");
@@ -105,11 +129,13 @@ final class PoppersManager {
         }
         if (power > 0.0f) {
             boolean breakBlocks = plugin.getConfig().getBoolean("poppers.break-blocks", false);
-            // No fire. Terrain damage is off by default so Poppers do not wreck builds.
+            // No fuse, no proximity trigger, and no fire. Terrain damage stays off by default.
             origin.getWorld().createExplosion(origin, power, false, breakBlocks, null);
         }
 
+        // Exactly one crawler is attempted per Popper death.
         spawnCrawler(origin);
+
         int minimum = clampSpiderBound(plugin.getConfig().getInt("poppers.spider-count-min", 0));
         int maximum = clampSpiderBound(plugin.getConfig().getInt("poppers.spider-count-max", MAX_SPIDERS));
         if (minimum > maximum) {
@@ -122,21 +148,12 @@ final class PoppersManager {
         spawnSmallSpiders(origin, count);
     }
 
-    private static int clampSpiderBound(int value) {
-        return Math.max(0, Math.min(MAX_SPIDERS, value));
+    void shutdown() {
+        if (modelBridge != null) modelBridge.shutdown();
     }
 
-    private void removeBelly(Zombie zombie) {
-        for (Entity passenger : zombie.getPassengers()) {
-            Byte marked = passenger.getPersistentDataContainer().get(bellyKey, PersistentDataType.BYTE);
-            if (marked != null && marked == (byte) 1) passenger.remove();
-        }
-        // Passengers can be ejected by the server as the vehicle enters its death pipeline.
-        for (Entity nearby : zombie.getWorld().getNearbyEntities(zombie.getLocation(), 2.5, 2.5, 2.5)) {
-            Byte marked = nearby.getPersistentDataContainer().get(bellyKey, PersistentDataType.BYTE);
-            if (marked != null && marked == (byte) 1) nearby.remove();
-        }
-        zombie.eject();
+    private static int clampSpiderBound(int value) {
+        return Math.max(0, Math.min(MAX_SPIDERS, value));
     }
 
     private void spawnCrawler(Location origin) {
@@ -171,8 +188,7 @@ final class PoppersManager {
             Location at = findSpawnLocation(origin, i, count, false);
             if (at == null) at = origin.clone().add(0.5 + (i % 2) * 0.8, 0.0, 0.5 + (i / 2) * 0.8);
             try {
-                // Let the small spiders follow normal vanilla despawn rules instead of
-                // allowing Poppers to create an unbounded permanent spider population.
+                // Cave Spiders are the small vanilla spider variant and follow normal despawn rules.
                 origin.getWorld().spawn(at, CaveSpider.class);
             } catch (RuntimeException error) {
                 plugin.getLogger().warning("Could not spawn a Popper small-spider offspring: " + error.getMessage());
