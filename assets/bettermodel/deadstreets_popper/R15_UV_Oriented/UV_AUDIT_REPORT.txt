@@ -1,0 +1,28 @@
+DEAD STREETS POPPER — UV ORIENTATION AUDIT / R15
+
+Source: R14_UV_Audited/deadstreets_popper.bbmodel (blob 1b8d9659f4615c3db407cc3bdf94c52571700794)
+Model: deadstreets_popper / deadstreets_popper
+Texture: embedded source retained byte-for-byte; 64x64
+Geometry: 31 native cubes; no mesh conversion
+Faces checked: 186
+
+ROOT CAUSE FOUND
+R14 normalized every face UV rectangle to ascending U and V. For Blockbench per-face cube UVs, that erased the native face orientation on the south, west, up and down faces. The atlas regions/bounds were present, but those faces sampled them mirrored/rotated relative to the model's face directions. This causes texture discontinuity across cube edges, most visibly at arm caps/top surfaces and the head/jaw/side transitions.
+
+R15 CORRECTION
+- north, east: keep U/V ascending
+- south, west: reverse U only
+- up: reverse both U and V (180-degree face orientation)
+- down: reverse U only
+- All UV rectangle bounds remain exactly the R14 bounds; only coordinate order/sign changed.
+- No atlas pixels, cube geometry, cube names/UUIDs, bones/groups, outliner hierarchy, animation keyframes, texture metadata, or model identifier changed.
+
+VALIDATION
+- 186/186 faces have the required per-direction UV orientation
+- 186/186 UV rectangles remain within [0, 64] x [0, 64]
+- 124 U-axis reversals and 31 V-axis reversals authored
+- Geometry signature unchanged from R14
+- Groups, outliner, all 4 animations, and embedded texture metadata unchanged
+- UV face ledger records signed coordinates as well as normalized bounds, so future audits cannot silently discard orientation again
+
+This is an asset-only model correction. R15 has not been loaded in a live Blockbench/BetterModel/Paper client in this pass; those runtime checks remain outstanding.
