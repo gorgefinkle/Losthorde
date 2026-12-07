@@ -25,23 +25,24 @@ Crawler loot is triggered by a crawler's **death**, independently of the player'
 ## Poppers
 
 - Newly created Dead Streets managed walkers have a configurable **2%** chance to become a Popper. This applies to proximity-spawner, Metropolis population, and physical horde walkers; ordinary natural zombies are not rerolled.
-- The Popper is now a dedicated, original Blockbench model with a heavy low-hanging gut, slumped shirt, swollen neck growths, thick hanging arms, and short legs. It takes broad silhouette inspiration from the Left 4 Dead Boomer, without reusing Valve model or texture assets.
-- The rig is approximately 2.3 blocks tall before the 1.08 entity scale multiplier. BetterModel hides the vanilla zombie body while the native zombie remains authoritative for AI, health, hitboxes, infection, and death.
-- Model animations: `idle` (breathing/tremors), `walk` (heavy alternating gait and delayed belly sway), `attack` (forward lurch and arm swing), and `death` (knees buckle and the body falls forward).
+- The Popper is an original, **cube-only Blockbench voxel model**. Its block-built silhouette has a heavy hanging abdomen, hunched shoulders, thick arms, short legs, and an enlarged square head.
+- The model uses the **unmodified Minecraft Java 26.2 vanilla zombie texture** (`assets/minecraft/textures/entity/zombie/zombie.png`), with its standard zombie head, torso, arm, and leg UV regions. It retains the familiar green skin, cyan shirt, and purple trousers used by the other zombie variants; no custom-painted creature texture or mesh geometry is used.
+- The model is approximately 2.53 blocks tall before the 1.08 entity scale multiplier. BetterModel hides the vanilla zombie body while the native zombie remains authoritative for AI, health, hitboxes, infection, and death.
+- Model animations: `idle` (breathing), `walk` (heavy alternating gait and body sway), `attack` (forward lurch and arm swing), and `death` (the body falls forward).
 - **The Popper explodes strictly on death.** The death animation plays first when BetterModel and the model asset are available; detonation follows its completion. A safety fallback prevents a missing animation callback from suppressing the death blast.
 - Each death attempts exactly one crawler-marked managed zombie and creates a uniformly random 0–4 Cave Spiders. The crawler is eligible for the existing crawler death loot.
 - The blast defaults to power 2.5, does not set fire, and does not break blocks. Nearby entities still take explosion damage.
-- BetterModel is an optional visual dependency for Dead Streets, but required for the custom model and animations. The R12 JAR compiles against BetterModel Bukkit API 3.8.0 and degrades to the vanilla zombie appearance when BetterModel or the model asset is absent.
+- BetterModel is an optional visual dependency for Dead Streets, but required for the custom model and animations. The existing R12 JAR is compatible with the R13 model pack and degrades to the vanilla zombie appearance when BetterModel or the model asset is absent.
 
-### Install the Popper model
+### Install the voxel Popper model
 
 1. Install a Paper 26.2-compatible BetterModel 3.8.0 or newer.
-2. Extract `DeadStreets_PopperModel_R12.zip` and copy `models/deadstreets_popper.bbmodel` into `plugins/BetterModel/models/`.
-3. Keep `popper_texture.png` alongside your editable model source; the PNG is already embedded in the `.bbmodel`.
+2. Extract `DeadStreets_PopperModel_R13.zip` and copy `models/deadstreets_popper.bbmodel` into `plugins/BetterModel/models/`.
+3. The model embeds the unchanged vanilla 64×64 zombie texture. The separate `zombie.png` is included as the editable source texture.
 4. Run `/bettermodel reload` and ensure clients accept BetterModel's generated resource pack.
-5. Install Dead Streets R12. No LOSTLootz update is needed.
+5. Keep the existing Dead Streets R12 JAR; no gameplay-code update is required for this visual-model replacement.
 
-The model archive includes the editable Blockbench project and a separate texture file.
+The R13 archive supersedes the earlier R12 model archive.
 ## Existing systems retained
 
 - Persistent daylight-immune zombies and proximity spawners with randomized waves and floating countdown.
