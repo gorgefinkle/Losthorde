@@ -75,6 +75,18 @@ public final class CoreHarness {
         catch(IllegalArgumentException expected) { assertions++; }
         try { InfectionRules.rollSucceeds(1.0,100.0); throw new AssertionError("infection roll validation"); }
         catch(IllegalArgumentException expected) { assertions++; }
-        System.out.println("PASS " + assertions + " Dead Streets R10 core assertions, JDK " + Runtime.version());
+        check(!PopperRules.spawnSucceeds(2.0,2.0),"Popper chance boundary does not spawn");
+        check(PopperRules.spawnSucceeds(2.0,1.999),"Popper roll below chance spawns");
+        check(!PopperRules.spawnSucceeds(0.0,0.0),"zero Popper chance never spawns");
+        check(PopperRules.spawnSucceeds(100.0,99.999),"100 percent Popper chance always spawns");
+        for(int spiders=0;spiders<=4;spiders++)
+            check(PopperRules.spiderCount(0,4,spiders)==spiders,"Popper offspring permits exactly 0-4 spiders");
+        check(PopperRules.spiderCount(2,4,0)==2 && PopperRules.spiderCount(2,4,2)==4,
+                "configured small-spider bounds respected");
+        try { PopperRules.spiderCount(-1,4,0); throw new AssertionError("negative spider bound"); }
+        catch(IllegalArgumentException expected) { assertions++; }
+        try { PopperRules.spiderCount(0,5,0); throw new AssertionError("spider cap"); }
+        catch(IllegalArgumentException expected) { assertions++; }
+        System.out.println("PASS " + assertions + " Dead Streets R11 core assertions, JDK " + Runtime.version());
     }
 }
