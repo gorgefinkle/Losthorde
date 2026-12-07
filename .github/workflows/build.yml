@@ -19,7 +19,7 @@ jobs:
       - name: Upload Paper plugin JAR
         uses: actions/upload-artifact@v4
         with:
-          name: DeadStreets_R10
-          path: target/DeadStreets_R10.jar
+          name: DeadStreets_R11
+          path: target/DeadStreets_R11.jar
           if-no-files-found: error
           retention-days: 14
