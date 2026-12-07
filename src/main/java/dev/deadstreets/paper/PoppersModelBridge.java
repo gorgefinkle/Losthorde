@@ -43,7 +43,7 @@ final class PoppersModelBridge implements Listener {
         BukkitTask motionTask;
         boolean walking;
         boolean attacking;
-        int lastAttackTick = Integer.MIN_VALUE;
+        long lastAttackTick = Long.MIN_VALUE;
 
         ActiveModel(Zombie zombie, EntityTracker tracker) {
             this.zombie = zombie;
@@ -73,7 +73,7 @@ final class PoppersModelBridge implements Listener {
             return;
         }
         if (renderer.animation("idle").isEmpty() || renderer.animation("walk").isEmpty()
-                || renderer.animation("death").isEmpty()) {
+                || renderer.animation("death").isEmpty() || renderer.animation("attack").isEmpty()) {
             plugin.getLogger().warning("Popper model '" + MODEL_ID
                     + "' is missing idle, walk, or death animation; custom appearance is disabled.");
         } else {
@@ -86,7 +86,8 @@ final class PoppersModelBridge implements Listener {
         return renderer != null
                 && renderer.animation("idle").isPresent()
                 && renderer.animation("walk").isPresent()
-                && renderer.animation("death").isPresent();
+                && renderer.animation("death").isPresent()
+                && renderer.animation("attack").isPresent();
     }
 
     void attach(Zombie zombie) {
@@ -141,7 +142,7 @@ final class PoppersModelBridge implements Listener {
         if (marked == null || marked != (byte) 1) return;
         ActiveModel state = active.get(zombie.getUniqueId());
         if (state == null || state.tracker.isClosed() || state.attacking) return;
-        int tick = Bukkit.getCurrentTick();
+        long tick = Bukkit.getCurrentTick();
         if (tick - state.lastAttackTick < 8) return;
         state.lastAttackTick = tick;
         state.attacking = true;
