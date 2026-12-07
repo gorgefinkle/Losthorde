@@ -1,0 +1,32 @@
+DEAD STREETS POPPER — UV AUDIT / R14 CANDIDATE
+
+Source: R13 Blockbench file
+Geometry: 31 native cube elements; no meshes
+Texture: exact Minecraft Java 26.2 vanilla zombie.png; embedded bytes unchanged
+
+R13 finding:
+- 186 cube faces used only 24 distinct UV rectangles.
+- Every cube in an anatomical group reused the same six full-face rectangles,
+  regardless of its position or dimensions.
+- This restarted the whole torso/arm/leg/head strip on each stacked cube,
+  producing repeated cyan shirt bands, purple trouser bands, and duplicated face details.
+
+R14 corrections:
+- 186/186 faces remapped.
+- Coordinate-based continuous projection is used across body, head, neck, each arm,
+  each leg, and pelvis.
+- Stacked cubes now sample the portion of the vanilla atlas corresponding to their
+  position within the assembled anatomical part.
+- Neck maps only to skin regions and avoids the zombie face features.
+- Pelvis uses the two-leg trouser atlas span rather than one leg face stretched across it.
+- All generated UV rectangles have positive area and remain within their assigned vanilla anatomical atlas regions.
+- Face-corner orientation is direction-specific, matching Blockbench's native conventions.
+- 20 thin faces use less than one atlas texel in one dimension; none are zero-area or outside their assigned region.
+- Geometry, rig hierarchy, four animation clips, model identifier, and texture metadata are unchanged from R13.
+- Embedded texture SHA-256: 1b88eea9b63889c2c3399773f887af375defc3aad0e7a375adc84249da54cbbd
+
+This is a UV-only correction. No mesh elements, hand-painted texture, recolouring,
+geometry, animation, model identifier, or BetterModel plugin code were changed.
+
+The audit report counts faces, verifies bounds and positive UV area, and confirms
+that the embedded texture remains byte-identical to the vanilla source.
