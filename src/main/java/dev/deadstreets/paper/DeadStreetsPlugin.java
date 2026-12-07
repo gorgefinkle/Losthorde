@@ -101,7 +101,7 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
         refreshLoadedZombies();
         population.start();
         hordes.start();
-        getLogger().info("R09: independent player bite infection and crawler death loot enabled; R06 horde arrival, observation and durable quotas retained.");
+        getLogger().info("R10: independent player bite infection and crawler death loot enabled; R06 horde arrival, observation and durable quotas retained.");
     }
     @Override public void onDisable() {
         if (spawners != null) spawners.stop();
@@ -218,7 +218,7 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
     }
     @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (args.length == 0 || args[0].equalsIgnoreCase("status")) {
-            sender.sendMessage(ChatColor.GRAY + "Dead Streets R09 | infection=" + (getConfig().getBoolean("infection.enabled",true) ? "enabled" : "disabled") + " | managed spawners: " + spawners.size()
+            sender.sendMessage(ChatColor.GRAY + "Dead Streets R10 | infection=" + (getConfig().getBoolean("infection.enabled",true) ? "enabled" : "disabled") + " | managed spawners: " + spawners.size()
                 + " | quota="+walkerBudget.reserved()+"/"+walkerBudget.maximum()+" denied="+walkerBudget.denied()+" | " + hordes.status() + " | Metropolis: " + (population.enabled()?population.status():"activation disabled"));
             return true;
         }
