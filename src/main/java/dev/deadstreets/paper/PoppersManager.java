@@ -131,6 +131,11 @@ final class PoppersManager {
             Byte marked = passenger.getPersistentDataContainer().get(bellyKey, PersistentDataType.BYTE);
             if (marked != null && marked == (byte) 1) passenger.remove();
         }
+        // Passengers can be ejected by the server as the vehicle enters its death pipeline.
+        for (Entity nearby : zombie.getWorld().getNearbyEntities(zombie.getLocation(), 2.5, 2.5, 2.5)) {
+            Byte marked = nearby.getPersistentDataContainer().get(bellyKey, PersistentDataType.BYTE);
+            if (marked != null && marked == (byte) 1) nearby.remove();
+        }
         zombie.eject();
     }
 
@@ -149,6 +154,9 @@ final class PoppersManager {
                 plugin.budget().tag(crawler);
                 plugin.markCrawlerForLoot(crawler);
                 crawler.addScoreboardTag("crawler");
+                crawler.addScoreboardTag("deadstreets:crawler");
+                crawler.setCustomName(ChatColor.DARK_GREEN + "Crawler");
+                crawler.setCustomNameVisible(false);
             });
             spawned = true;
         } catch (RuntimeException error) {
