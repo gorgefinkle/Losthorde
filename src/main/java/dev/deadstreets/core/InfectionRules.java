@@ -2,17 +2,16 @@ package dev.deadstreets.core;
 
 /** Pure infection chance selection and roll logic; percentages are expressed from 0 to 100. */
 public final class InfectionRules {
-    public enum Profile { ORDINARY, MANAGED, DROWNED, HUSK, HORDE, CRAWLER }
+    public enum Profile { ORDINARY, MANAGED, DROWNED, HUSK, HORDE }
 
     public record Chances(double ordinary, double managed, double drowned,
-                          double husk, double horde, double crawler) {
+                          double husk, double horde) {
         public Chances {
             validate(ordinary, "ordinary");
             validate(managed, "managed");
             validate(drowned, "drowned");
             validate(husk, "husk");
             validate(horde, "horde");
-            validate(crawler, "crawler");
         }
         private static void validate(double value, String name) {
             if (!Double.isFinite(value) || value < 0.0 || value > 100.0)
@@ -29,7 +28,6 @@ public final class InfectionRules {
             case DROWNED -> chances.drowned();
             case HUSK -> chances.husk();
             case HORDE -> chances.horde();
-            case CRAWLER -> chances.crawler();
         };
     }
 
