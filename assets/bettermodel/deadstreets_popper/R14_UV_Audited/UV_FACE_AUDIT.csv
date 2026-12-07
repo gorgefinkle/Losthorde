@@ -1,0 +1,187 @@
+element,anatomical_zone,face,u_min,v_min,u_max,v_max,uv_width_px,uv_height_px,area_px2,texture_index
+right upper leg,leg_r,north,4.0,20.0,7.7143,27.0,3.7143,7.0,26.0001,0
+right upper leg,leg_r,south,12.2857,20.0,16.0,27.0,3.7143,7.0,26.0001,0
+right upper leg,leg_r,east,0.0,20.0,3.25,27.0,3.25,7.0,22.75,0
+right upper leg,leg_r,west,8.75,20.0,12.0,27.0,3.25,7.0,22.75,0
+right upper leg,leg_r,up,4.2857,16.75,8.0,20.0,3.7143,3.25,12.0715,0
+right upper leg,leg_r,down,8.2857,16.0,12.0,19.25,3.7143,3.25,12.0715,0
+right lower leg,leg_r,north,4.2857,25.5,7.4286,31.0,3.1429,5.5,17.2859,0
+right lower leg,leg_r,south,12.5714,25.5,15.7143,31.0,3.1429,5.5,17.2859,0
+right lower leg,leg_r,east,0.1,25.5,3.4,31.0,3.3,5.5,18.15,0
+right lower leg,leg_r,west,8.6,25.5,11.9,31.0,3.3,5.5,18.15,0
+right lower leg,leg_r,up,4.5714,16.6,7.7143,19.9,3.1429,3.3,10.3716,0
+right lower leg,leg_r,down,8.5714,16.1,11.7143,19.4,3.1429,3.3,10.3716,0
+right broad foot,leg_r,north,4.0,29.0,8.0,32.0,4.0,3.0,12.0,0
+right broad foot,leg_r,south,12.0,29.0,16.0,32.0,4.0,3.0,12.0,0
+right broad foot,leg_r,east,0.0,29.0,4.0,32.0,4.0,3.0,12.0,0
+right broad foot,leg_r,west,8.0,29.0,12.0,32.0,4.0,3.0,12.0,0
+right broad foot,leg_r,up,4.0,16.0,8.0,20.0,4.0,4.0,16.0,0
+right broad foot,leg_r,down,8.0,16.0,12.0,20.0,4.0,4.0,16.0,0
+left upper leg,leg_l,north,4.2857,20.0,8.0,27.0,3.7143,7.0,26.0001,0
+left upper leg,leg_l,south,12.0,20.0,15.7143,27.0,3.7143,7.0,26.0001,0
+left upper leg,leg_l,east,0.0,20.0,3.25,27.0,3.25,7.0,22.75,0
+left upper leg,leg_l,west,8.75,20.0,12.0,27.0,3.25,7.0,22.75,0
+left upper leg,leg_l,up,4.0,16.75,7.7143,20.0,3.7143,3.25,12.0715,0
+left upper leg,leg_l,down,8.0,16.0,11.7143,19.25,3.7143,3.25,12.0715,0
+left lower leg,leg_l,north,4.5714,25.5,7.7143,31.0,3.1429,5.5,17.2859,0
+left lower leg,leg_l,south,12.2857,25.5,15.4286,31.0,3.1429,5.5,17.2859,0
+left lower leg,leg_l,east,0.1,25.5,3.4,31.0,3.3,5.5,18.15,0
+left lower leg,leg_l,west,8.6,25.5,11.9,31.0,3.3,5.5,18.15,0
+left lower leg,leg_l,up,4.2857,16.6,7.4286,19.9,3.1429,3.3,10.3716,0
+left lower leg,leg_l,down,8.2857,16.1,11.4286,19.4,3.1429,3.3,10.3716,0
+left broad foot,leg_l,north,4.0,29.0,8.0,32.0,4.0,3.0,12.0,0
+left broad foot,leg_l,south,12.0,29.0,16.0,32.0,4.0,3.0,12.0,0
+left broad foot,leg_l,east,0.0,29.0,4.0,32.0,4.0,3.0,12.0,0
+left broad foot,leg_l,west,8.0,29.0,12.0,32.0,4.0,3.0,12.0,0
+left broad foot,leg_l,up,4.0,16.0,8.0,20.0,4.0,4.0,16.0,0
+left broad foot,leg_l,down,8.0,16.0,12.0,20.0,4.0,4.0,16.0,0
+pelvis denim block,pelvis,north,4.0,20.0,16.0,32.0,12.0,12.0,144.0,0
+pelvis denim block,pelvis,south,0.0,20.0,12.0,32.0,12.0,12.0,144.0,0
+pelvis denim block,pelvis,east,0.0,20.0,4.0,32.0,4.0,12.0,48.0,0
+pelvis denim block,pelvis,west,8.0,20.0,12.0,32.0,4.0,12.0,48.0,0
+pelvis denim block,pelvis,up,4.0,16.0,16.0,20.0,12.0,4.0,48.0,0
+pelvis denim block,pelvis,down,4.0,16.0,16.0,20.0,12.0,4.0,48.0,0
+front waist band,body,north,20.8,28.4255,27.2,29.9574,6.4,1.5319,9.8042,0
+front waist band,body,south,32.8,28.4255,39.2,29.9574,6.4,1.5319,9.8042,0
+front waist band,body,east,18.4727,28.4255,18.9091,29.9574,0.4364,1.5319,0.6685,0
+front waist band,body,west,29.0909,28.4255,29.5273,29.9574,0.4364,1.5319,0.6685,0
+front waist band,body,up,20.8,17.0909,27.2,17.5273,6.4,0.4364,2.793,0
+front waist band,body,down,28.8,18.4727,35.2,18.9091,6.4,0.4364,2.793,0
+central torso abdomen,body,north,20.8889,24.3404,27.1111,29.9574,6.2222,5.617,34.9501,0
+central torso abdomen,body,south,32.8889,24.3404,39.1111,29.9574,6.2222,5.617,34.9501,0
+central torso abdomen,body,east,16.0,24.3404,18.9091,29.9574,2.9091,5.617,16.3404,0
+central torso abdomen,body,west,29.0909,24.3404,32.0,29.9574,2.9091,5.617,16.3404,0
+central torso abdomen,body,up,20.8889,17.0909,27.1111,20.0,6.2222,2.9091,18.101,0
+central torso abdomen,body,down,28.8889,16.0,35.1111,18.9091,6.2222,2.9091,18.101,0
+lower forward belly voxel,body,north,20.0,27.4043,28.0,30.9787,8.0,3.5744,28.5952,0
+lower forward belly voxel,body,south,32.0,27.4043,40.0,30.9787,8.0,3.5744,28.5952,0
+lower forward belly voxel,body,east,18.7273,27.4043,20.0,30.9787,1.2727,3.5744,4.5491,0
+lower forward belly voxel,body,west,28.0,27.4043,29.2727,30.9787,1.2727,3.5744,4.5491,0
+lower forward belly voxel,body,up,20.0,16.0,28.0,17.2727,8.0,1.2727,10.1816,0
+lower forward belly voxel,body,down,28.0,18.7273,36.0,20.0,8.0,1.2727,10.1816,0
+upper forward belly voxel,body,north,20.4444,24.8511,27.5556,27.4043,7.1112,2.5532,18.1563,0
+upper forward belly voxel,body,south,32.4444,24.8511,39.5556,27.4043,7.1112,2.5532,18.1563,0
+upper forward belly voxel,body,east,18.6182,24.8511,19.7455,27.4043,1.1273,2.5532,2.8782,0
+upper forward belly voxel,body,west,28.2545,24.8511,29.3818,27.4043,1.1273,2.5532,2.8782,0
+upper forward belly voxel,body,up,20.4444,16.2545,27.5556,17.3818,7.1112,1.1273,8.0165,0
+upper forward belly voxel,body,down,28.4444,18.6182,35.5556,19.7455,7.1112,1.1273,8.0165,0
+lower hanging belly lip,body,north,20.6667,29.9574,27.3333,31.7447,6.6666,1.7873,11.9152,0
+lower hanging belly lip,body,south,32.6667,29.9574,39.3333,31.7447,6.6666,1.7873,11.9152,0
+lower hanging belly lip,body,east,18.4727,29.9574,19.3455,31.7447,0.8728,1.7873,1.56,0
+lower hanging belly lip,body,west,28.6545,29.9574,29.5273,31.7447,0.8728,1.7873,1.56,0
+lower hanging belly lip,body,up,20.6667,16.6545,27.3333,17.5273,6.6666,0.8728,5.8186,0
+lower hanging belly lip,body,down,28.6667,18.4727,35.3333,19.3455,6.6666,0.8728,5.8186,0
+left abdomen side lobe,body,north,27.0222,25.3617,28.0,29.9574,0.9778,4.5957,4.4937,0
+left abdomen side lobe,body,south,32.0,25.3617,32.9778,29.9574,0.9778,4.5957,4.4937,0
+left abdomen side lobe,body,east,16.0727,25.3617,18.5455,29.9574,2.4728,4.5957,11.3642,0
+left abdomen side lobe,body,west,29.4545,25.3617,31.9273,29.9574,2.4728,4.5957,11.3642,0
+left abdomen side lobe,body,up,20.0,17.4545,20.9778,19.9273,0.9778,2.4728,2.4179,0
+left abdomen side lobe,body,down,28.0,16.0727,28.9778,18.5455,0.9778,2.4728,2.4179,0
+right abdomen side lobe,body,north,20.0,25.3617,20.9778,29.9574,0.9778,4.5957,4.4937,0
+right abdomen side lobe,body,south,39.0222,25.3617,40.0,29.9574,0.9778,4.5957,4.4937,0
+right abdomen side lobe,body,east,16.0727,25.3617,18.5455,29.9574,2.4728,4.5957,11.3642,0
+right abdomen side lobe,body,west,29.4545,25.3617,31.9273,29.9574,2.4728,4.5957,11.3642,0
+right abdomen side lobe,body,up,27.0222,17.4545,28.0,19.9273,0.9778,2.4728,2.4179,0
+right abdomen side lobe,body,down,35.0222,16.0727,36.0,18.5455,0.9778,2.4728,2.4179,0
+upper torso shirt block,body,north,21.1111,20.2553,26.8889,24.8511,5.7778,4.5958,26.5536,0
+upper torso shirt block,body,south,33.1111,20.2553,38.8889,24.8511,5.7778,4.5958,26.5536,0
+upper torso shirt block,body,east,16.0,20.2553,18.7273,24.8511,2.7273,4.5958,12.5341,0
+upper torso shirt block,body,west,29.2727,20.2553,32.0,24.8511,2.7273,4.5958,12.5341,0
+upper torso shirt block,body,up,21.1111,17.2727,26.8889,20.0,5.7778,2.7273,15.7578,0
+upper torso shirt block,body,down,29.1111,16.0,34.8889,18.7273,5.7778,2.7273,15.7578,0
+broad shoulder yoke,body,north,20.0,20.0,28.0,22.0426,8.0,2.0426,16.3408,0
+broad shoulder yoke,body,south,32.0,20.0,40.0,22.0426,8.0,2.0426,16.3408,0
+broad shoulder yoke,body,east,16.0727,20.0,18.5455,22.0426,2.4728,2.0426,5.0509,0
+broad shoulder yoke,body,west,29.4545,20.0,31.9273,22.0426,2.4728,2.0426,5.0509,0
+broad shoulder yoke,body,up,20.0,17.4545,28.0,19.9273,8.0,2.4728,19.7824,0
+broad shoulder yoke,body,down,28.0,16.0727,36.0,18.5455,8.0,2.4728,19.7824,0
+forward shirt chest panel,body,north,21.5556,21.2766,26.4444,23.8298,4.8888,2.5532,12.4821,0
+forward shirt chest panel,body,south,33.5556,21.2766,38.4444,23.8298,4.8888,2.5532,12.4821,0
+forward shirt chest panel,body,east,18.6909,21.2766,19.2,23.8298,0.5091,2.5532,1.2998,0
+forward shirt chest panel,body,west,28.8,21.2766,29.3091,23.8298,0.5091,2.5532,1.2998,0
+forward shirt chest panel,body,up,21.5556,16.8,26.4444,17.3091,4.8888,0.5091,2.4889,0
+forward shirt chest panel,body,down,29.5556,18.6909,34.4444,19.2,4.8888,0.5091,2.4889,0
+neck core,neck,north,18.1538,8.0,21.8462,15.3846,3.6924,7.3846,27.2669,0
+neck core,neck,south,26.1538,8.0,29.8462,15.3846,3.6924,7.3846,27.2669,0
+neck core,neck,east,0.0,8.0,6.0,15.3846,6.0,7.3846,44.3076,0
+neck core,neck,west,18.0,8.0,24.0,15.3846,6.0,7.3846,44.3076,0
+neck core,neck,up,10.1538,2.0,13.8462,8.0,3.6924,6.0,22.1544,0
+neck core,neck,down,18.1538,0.0,21.8462,6.0,3.6924,6.0,22.1544,0
+left swollen neck voxel,neck,north,21.2308,9.8462,24.0,16.0,2.7692,6.1538,17.0411,0
+left swollen neck voxel,neck,south,24.0,9.8462,26.7692,16.0,2.7692,6.1538,17.0411,0
+left swollen neck voxel,neck,east,2.2,9.8462,7.5,16.0,5.3,6.1538,32.6151,0
+left swollen neck voxel,neck,west,16.5,9.8462,21.8,16.0,5.3,6.1538,32.6151,0
+left swollen neck voxel,neck,up,8.0,0.5,10.7692,5.8,2.7692,5.3,14.6768,0
+left swollen neck voxel,neck,down,16.0,2.2,18.7692,7.5,2.7692,5.3,14.6768,0
+right swollen neck voxel,neck,north,16.0,9.2308,18.7692,16.0,2.7692,6.7692,18.7453,0
+right swollen neck voxel,neck,south,29.2308,9.2308,32.0,16.0,2.7692,6.7692,18.7453,0
+right swollen neck voxel,neck,east,2.2,9.2308,7.5,16.0,5.3,6.7692,35.8768,0
+right swollen neck voxel,neck,west,16.5,9.2308,21.8,16.0,5.3,6.7692,35.8768,0
+right swollen neck voxel,neck,up,13.2308,0.5,16.0,5.8,2.7692,5.3,14.6768,0
+right swollen neck voxel,neck,down,21.2308,2.2,24.0,7.5,2.7692,5.3,14.6768,0
+lower jaw throat block,neck,north,17.2308,10.4615,22.7692,14.7692,5.5384,4.3077,23.8578,0
+lower jaw throat block,neck,south,25.2308,10.4615,30.7692,14.7692,5.5384,4.3077,23.8578,0
+lower jaw throat block,neck,east,6.4,10.4615,8.0,14.7692,1.6,4.3077,6.8923,0
+lower jaw throat block,neck,west,16.0,10.4615,17.6,14.7692,1.6,4.3077,6.8923,0
+lower jaw throat block,neck,up,9.2308,0.0,14.7692,1.6,5.5384,1.6,8.8614,0
+lower jaw throat block,neck,down,17.2308,6.4,22.7692,8.0,5.5384,1.6,8.8614,0
+enlarged zombie head,head,north,8.8966,8.0,15.1034,14.8,6.2068,6.8,42.2062,0
+enlarged zombie head,head,south,24.8966,8.0,31.1034,14.8,6.2068,6.8,42.2062,0
+enlarged zombie head,head,east,0.0,8.0,7.3118,14.8,7.3118,6.8,49.7202,0
+enlarged zombie head,head,west,16.6882,8.0,24.0,14.8,7.3118,6.8,49.7202,0
+enlarged zombie head,head,up,8.8966,0.6882,15.1034,8.0,6.2068,7.3118,45.3829,0
+enlarged zombie head,head,down,16.8966,0.0,23.1034,7.3118,6.2068,7.3118,45.3829,0
+heavy square jaw,head,north,8.5517,13.2,15.4483,16.0,6.8966,2.8,19.3105,0
+heavy square jaw,head,south,24.5517,13.2,31.4483,16.0,6.8966,2.8,19.3105,0
+heavy square jaw,head,east,5.7634,13.2,8.0,16.0,2.2366,2.8,6.2625,0
+heavy square jaw,head,west,16.0,13.2,18.2366,16.0,2.2366,2.8,6.2625,0
+heavy square jaw,head,up,8.5517,0.0,15.4483,2.2366,6.8966,2.2366,15.4249,0
+heavy square jaw,head,down,16.5517,5.7634,23.4483,8.0,6.8966,2.2366,15.4249,0
+left jaw jowl,head,north,14.8966,12.8,16.0,15.6,1.1034,2.8,3.0895,0
+left jaw jowl,head,south,24.0,12.8,25.1034,15.6,1.1034,2.8,3.0895,0
+left jaw jowl,head,east,1.7204,12.8,6.8817,15.6,5.1613,2.8,14.4516,0
+left jaw jowl,head,west,17.1183,12.8,22.2796,15.6,5.1613,2.8,14.4516,0
+left jaw jowl,head,up,8.0,1.1183,9.1034,6.2796,1.1034,5.1613,5.695,0
+left jaw jowl,head,down,16.0,1.7204,17.1034,6.8817,1.1034,5.1613,5.695,0
+right jaw jowl,head,north,8.0,12.8,9.1034,15.6,1.1034,2.8,3.0895,0
+right jaw jowl,head,south,30.8966,12.8,32.0,15.6,1.1034,2.8,3.0895,0
+right jaw jowl,head,east,1.7204,12.8,6.8817,15.6,5.1613,2.8,14.4516,0
+right jaw jowl,head,west,17.1183,12.8,22.2796,15.6,5.1613,2.8,14.4516,0
+right jaw jowl,head,up,14.8966,1.1183,16.0,6.2796,1.1034,5.1613,5.695,0
+right jaw jowl,head,down,22.8966,1.7204,24.0,6.8817,1.1034,5.1613,5.695,0
+right upper arm,arm_r,north,44.4706,20.0,48.0,25.2174,3.5294,5.2174,18.4143,0
+right upper arm,arm_r,south,52.0,20.0,55.5294,25.2174,3.5294,5.2174,18.4143,0
+right upper arm,arm_r,east,40.1446,20.0,43.2771,25.2174,3.1325,5.2174,16.3435,0
+right upper arm,arm_r,west,48.7229,20.0,51.8554,25.2174,3.1325,5.2174,16.3435,0
+right upper arm,arm_r,up,44.0,16.7229,47.5294,19.8554,3.5294,3.1325,11.0558,0
+right upper arm,arm_r,down,48.0,16.1446,51.5294,19.2771,3.5294,3.1325,11.0558,0
+right swollen forearm,arm_r,north,44.0,24.6957,47.5294,30.4348,3.5294,5.7391,20.2556,0
+right swollen forearm,arm_r,south,52.4706,24.6957,56.0,30.4348,3.5294,5.7391,20.2556,0
+right swollen forearm,arm_r,east,40.1446,24.6957,43.759,30.4348,3.6144,5.7391,20.7434,0
+right swollen forearm,arm_r,west,48.241,24.6957,51.8554,30.4348,3.6144,5.7391,20.7434,0
+right swollen forearm,arm_r,up,44.4706,16.241,48.0,19.8554,3.5294,3.6144,12.7567,0
+right swollen forearm,arm_r,down,48.4706,16.1446,52.0,19.759,3.5294,3.6144,12.7567,0
+right block hand,arm_r,north,44.1765,29.6522,47.7059,32.0,3.5294,2.3478,8.2863,0
+right block hand,arm_r,south,52.2941,29.6522,55.8235,32.0,3.5294,2.3478,8.2863,0
+right block hand,arm_r,east,40.0,29.6522,44.0,32.0,4.0,2.3478,9.3912,0
+right block hand,arm_r,west,48.0,29.6522,52.0,32.0,4.0,2.3478,9.3912,0
+right block hand,arm_r,up,44.2941,16.0,47.8235,20.0,3.5294,4.0,14.1176,0
+right block hand,arm_r,down,48.2941,16.0,51.8235,20.0,3.5294,4.0,14.1176,0
+left upper arm,arm_l,north,44.0,20.0,47.5294,25.2174,3.5294,5.2174,18.4143,0
+left upper arm,arm_l,south,52.4706,20.0,56.0,25.2174,3.5294,5.2174,18.4143,0
+left upper arm,arm_l,east,40.1446,20.0,43.2771,25.2174,3.1325,5.2174,16.3435,0
+left upper arm,arm_l,west,48.7229,20.0,51.8554,25.2174,3.1325,5.2174,16.3435,0
+left upper arm,arm_l,up,44.4706,16.7229,48.0,19.8554,3.5294,3.1325,11.0558,0
+left upper arm,arm_l,down,48.4706,16.1446,52.0,19.2771,3.5294,3.1325,11.0558,0
+left swollen forearm,arm_l,north,44.4706,24.6957,48.0,30.4348,3.5294,5.7391,20.2556,0
+left swollen forearm,arm_l,south,52.0,24.6957,55.5294,30.4348,3.5294,5.7391,20.2556,0
+left swollen forearm,arm_l,east,40.1446,24.6957,43.759,30.4348,3.6144,5.7391,20.7434,0
+left swollen forearm,arm_l,west,48.241,24.6957,51.8554,30.4348,3.6144,5.7391,20.7434,0
+left swollen forearm,arm_l,up,44.0,16.241,47.5294,19.8554,3.5294,3.6144,12.7567,0
+left swollen forearm,arm_l,down,48.0,16.1446,51.5294,19.759,3.5294,3.6144,12.7567,0
+left block hand,arm_l,north,44.2941,29.6522,47.8235,32.0,3.5294,2.3478,8.2863,0
+left block hand,arm_l,south,52.1765,29.6522,55.7059,32.0,3.5294,2.3478,8.2863,0
+left block hand,arm_l,east,40.0,29.6522,44.0,32.0,4.0,2.3478,9.3912,0
+left block hand,arm_l,west,48.0,29.6522,52.0,32.0,4.0,2.3478,9.3912,0
+left block hand,arm_l,up,44.1765,16.0,47.7059,20.0,3.5294,4.0,14.1176,0
+left block hand,arm_l,down,48.1765,16.0,51.7059,20.0,3.5294,4.0,14.1176,0
