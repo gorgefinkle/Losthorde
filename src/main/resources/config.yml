@@ -1,4 +1,4 @@
-# Dead Streets R10: independent player bite infection, crawler death loot, managed walkers and experimental hordes.
+# Dead Streets R11: independent player bite infection, crawler death loot, managed walkers and experimental hordes.
 
 infection:
   enabled: true
@@ -21,6 +21,18 @@ crawler-loot:
   common-chance-percent: 55.0
   medical-chance-percent: 6.0
   rare-chance-percent: 1.0
+
+poppers:
+  enabled: true
+  # Chance is rolled once for each newly-created Dead Streets managed walker.
+  spawn-chance-percent: 2.0
+  # Detonation occurs ONLY on death. 4.0 is approximately TNT strength.
+  explosion-power: 2.5
+  # Disabled by default to protect buildings; the blast still damages nearby entities.
+  break-blocks: false
+  # Cave spiders are used as the visibly smaller vanilla spider variant.
+  spider-count-min: 0
+  spider-count-max: 4
 
 spawners:
   enabled: true
