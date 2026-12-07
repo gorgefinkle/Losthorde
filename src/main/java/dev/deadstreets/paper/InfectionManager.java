@@ -32,7 +32,7 @@ import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * Persistent bite infection. The PDC flag survives logout/death; poison is refreshed
- * while infected and can only be cleared by milk or the legacy LOSTLootz Antibiotics item.
+ * while infected and can be cleared by milk or the compatible legacy-format Antibiotics item.
  */
 final class InfectionManager implements Listener {
     private final DeadStreetsPlugin plugin;
@@ -161,7 +161,7 @@ final class InfectionManager implements Listener {
         else held.setAmount(held.getAmount() - 1);
     }
 
-    /** Exact legacy LOSTLootz item: PUMPKIN_SEEDS named "Antibiotics". */
+    /** Compatible legacy item format: PUMPKIN_SEEDS named "Antibiotics". */
     private static boolean isAntibiotics(ItemStack item) {
         if (item == null || item.getType() != Material.PUMPKIN_SEEDS || !item.hasItemMeta()) return false;
         var meta = item.getItemMeta();
@@ -190,8 +190,7 @@ final class InfectionManager implements Listener {
                 chance("infection.chance.managed-percent", 1.5),
                 chance("infection.chance.drowned-percent", 2.5),
                 chance("infection.chance.husk-percent", 3.5),
-                chance("infection.chance.horde-percent", 5.0),
-                chance("infection.chance.crawler-percent", 10.0));
+                chance("infection.chance.horde-percent", 5.0));
     }
 
     private double chance(String path, double fallback) {
