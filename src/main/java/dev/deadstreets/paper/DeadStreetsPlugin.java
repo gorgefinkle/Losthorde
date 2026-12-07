@@ -55,6 +55,7 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
     private PopulationManager population;
     private HordeManager hordes;
     private WalkerBudget walkerBudget;
+    private InfectionManager infection;
     private final ObservationGuard observation = new ObservationGuard();
     private final Map<UUID,Integer> observerTickByWorld = new HashMap<>();
     ObservationGuard observation() { return observation; }
@@ -88,7 +89,9 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
         spawners = new SpawnerManager(this);
         population = new PopulationManager(this);
         hordes = new HordeManager(this);
+        infection = new InfectionManager(this);
         Bukkit.getPluginManager().registerEvents(this, this);
+        infection.start();
         Objects.requireNonNull(getCommand("deadstreets"), "deadstreets command").setExecutor(this);
         spawners.start();
         refreshLoadedZombies();
@@ -100,7 +103,13 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
         if (spawners != null) spawners.stop();
         if (population != null) population.stop();
         if (hordes != null) hordes.stop();
+        if (infection != null) infection.stop();
         if (walkerBudget != null) walkerBudget.stop();
+    }
+    /** Mark a zombie model as a high-risk crawler for bite-infection chance purposes. */
+    public void markCrawlerInfectious(Zombie zombie) {
+        if (zombie == null) throw new IllegalArgumentException("zombie is required");
+        zombie.getPersistentDataContainer().set(new NamespacedKey(this, "crawler_infectious"), PersistentDataType.BYTE, (byte) 1);
     }
     public void markWalker(Zombie zombie) {
         zombie.getPersistentDataContainer().set(walkerTag, PersistentDataType.BYTE, (byte) 1);
