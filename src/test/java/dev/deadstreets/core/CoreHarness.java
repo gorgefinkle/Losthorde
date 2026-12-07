@@ -87,6 +87,6 @@ public final class CoreHarness {
         catch(IllegalArgumentException expected) { assertions++; }
         try { PopperRules.spiderCount(0,5,0); throw new AssertionError("spider cap"); }
         catch(IllegalArgumentException expected) { assertions++; }
-        System.out.println("PASS " + assertions + " Dead Streets R11 core assertions, JDK " + Runtime.version());
+        System.out.println("PASS " + assertions + " Dead Streets R12 core assertions, JDK " + Runtime.version());
     }
 }
