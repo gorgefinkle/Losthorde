@@ -1,18 +1,22 @@
 # Losthorde / Dead Streets
 
-Experimental Paper 26.2 / Java 25 zombie population and migration plugin with an optional Metropolis population marker integration.
+Paper 26.2 / Java 25 zombie population and migration plugin.
 
-**R04 is a test-only checkpoint**, not a completed Walking Dead-style simulation. See [R04 status](docs/STATUS_R04.md) for verified behavior, unfinished functionality, and acceptance gates.
+## R07 infection system
 
-Current systems:
-- Persistent daylight-immune zombies and 16-block proximity spawners (instant wave, randomized 30–60-second waves and floating countdown).
-- A deterministic per-build Metropolis marker reader, disabled by default pending no-pop-in verification.
-- Persistent shared virtual hordes, sound-sensitive movement, loaded/unobserved-chunk activation, and colored arrival warnings. **Horde migration is opt-in and experimental.**
+- A damaging zombie melee hit can rarely infect a player. Default chances are 1% for ordinary zombies, 1.5% for managed walkers, 2.5% for drowned, 3.5% for husks, 5% for horde zombies and 10% for crawlers.
+- Crawler classification supports the Dead Streets PDC marker, scoreboard tags (`crawler`, `deadstreets:crawler`, `deadstreets-crawler`) and custom names containing “crawler”. Integrations can mark a zombie directly with `DeadStreetsPlugin#markCrawlerInfectious(Zombie)`.
+- Infection is stored on the player and persists across logout, restart, death and respawn. The poison effect is refreshed while the infection flag remains active.
+- The player is clearly notified with an infection title and chat instructions. They can cure it by right-clicking the existing LOSTLootz `Antibiotics` item (legacy `PUMPKIN_SEEDS` with display name “Antibiotics”) or by drinking a vanilla Milk Bucket.
+- Antibiotics are consumed only when they successfully cure an active infection. Attempting to use them while healthy does not consume the item. Milk retains its normal vanilla behavior and clears infection state.
+- Chance values are configurable in `infection.chance.*-percent`; poison strength and refresh timing are under `infection.poison`.
 
-### Build
+## Existing R06 systems
 
-Run `bash test_core.sh` with Java 25. For Maven compile against the Paper 26.2 API dependency specified in `pom.xml` using `mvn package` (requires access to Paper's Maven repository).
+Persistent zombie-spawner waves, quota-managed walkers, experimental migrating hordes and optional Metropolis population flags remain in place. Horde migration and Metropolis population activation remain opt-in as configured.
 
-For offline local compilation, use the `build_offline.sh` helper with `PAPER_API_JAR` set to a resolved Paper API JAR and `JAVA_HOME` set to Java 25. The script embeds only compiled plugin code and config, not the API dependency.
+## Build and tests
 
-Do not install two DeadStreets JAR versions simultaneously. Do not enable experimental migration or Metropolis activation in a valuable world until in-game checks pass.
+Build with Java 25 and Maven: `mvn -DskipTests package`. The resulting artifact is `target/DeadStreets_R07.jar`.
+
+Run the pure-Java regression harness with `./test_core.sh`.
