@@ -171,10 +171,9 @@ final class PoppersManager {
             Location at = findSpawnLocation(origin, i, count, false);
             if (at == null) at = origin.clone().add(0.5 + (i % 2) * 0.8, 0.0, 0.5 + (i / 2) * 0.8);
             try {
-                origin.getWorld().spawn(at, CaveSpider.class, spider -> {
-                    spider.setPersistent(true);
-                    spider.setRemoveWhenFarAway(false);
-                });
+                // Let the small spiders follow normal vanilla despawn rules instead of
+                // allowing Poppers to create an unbounded permanent spider population.
+                origin.getWorld().spawn(at, CaveSpider.class);
             } catch (RuntimeException error) {
                 plugin.getLogger().warning("Could not spawn a Popper small-spider offspring: " + error.getMessage());
             }
