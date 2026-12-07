@@ -1,4 +1,4 @@
-# Dead Streets R08: persistent zombie bite infection, crawler death loot, managed walkers and experimental hordes.
+# Dead Streets R09: independent player bite infection, crawler death loot, managed walkers and experimental hordes.
 
 infection:
   enabled: true
@@ -9,7 +9,6 @@ infection:
     drowned-percent: 2.5
     husk-percent: 3.5
     horde-percent: 5.0
-    crawler-percent: 10.0
   poison:
     # Infection persists until treated. This is only the poison-effect refresh window.
     amplifier: 0

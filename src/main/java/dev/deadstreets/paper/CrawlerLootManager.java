@@ -12,21 +12,18 @@ import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
-import org.bukkit.plugin.Plugin;
 
-import java.lang.reflect.Method;
 import java.util.Locale;
 import java.util.concurrent.ThreadLocalRandom;
 
-/** Crawler-only death loot. All rewards are existing vanilla or LOSTLootz items. */
+/** Crawler-only death loot. Rewards use vanilla items and the legacy Antibiotics item format. */
 final class CrawlerLootManager implements Listener {
     private final DeadStreetsPlugin plugin;
     private final NamespacedKey crawlerKey;
-    private boolean warnedMissingSalvageBridge;
 
     CrawlerLootManager(DeadStreetsPlugin plugin) {
         this.plugin = plugin;
-        this.crawlerKey = new NamespacedKey(plugin, "crawler_infectious");
+        this.crawlerKey = new NamespacedKey(plugin, "crawler_loot_v1");
         Bukkit.getPluginManager().registerEvents(this, plugin);
     }
 
@@ -39,18 +36,16 @@ final class CrawlerLootManager implements Listener {
         if (!(event.getEntity() instanceof Zombie zombie) || !isCrawler(zombie)) return;
         if (!plugin.getConfig().getBoolean("crawler-loot.enabled", true)) return;
 
-        // Independent category rolls allow a crawler to yield a common find plus
-        // an uncommon medical or rare salvage find, without guaranteeing any category.
+        // Each category is rolled independently once per crawler death.
         ThreadLocalRandom random = ThreadLocalRandom.current();
-        if (roll("crawler-loot.common-chance-percent", 55.0, 55.0, random)) {
+        if (roll("crawler-loot.common-chance-percent", 55.0, random)) {
             event.getDrops().add(commonFind(random));
         }
-        if (roll("crawler-loot.medical-chance-percent", 6.0, 6.0, random)) {
+        if (roll("crawler-loot.medical-chance-percent", 6.0, random)) {
             event.getDrops().add(antibiotics());
         }
-        if (roll("crawler-loot.rare-chance-percent", 1.0, 1.0, random)) {
-            ItemStack salvage = lostLootzSalvage();
-            if (salvage != null && !salvage.getType().isAir()) event.getDrops().add(salvage);
+        if (roll("crawler-loot.rare-chance-percent", 1.0, random)) {
+            event.getDrops().add(rareFind(random));
         }
     }
 
@@ -65,11 +60,11 @@ final class CrawlerLootManager implements Listener {
         return name != null && ChatColor.stripColor(name).toLowerCase(Locale.ROOT).contains("crawler");
     }
 
-    private boolean roll(String path, double fallback, double defaultValue, ThreadLocalRandom random) {
+    private boolean roll(String path, double fallback, ThreadLocalRandom random) {
         double chance = plugin.getConfig().getDouble(path, fallback);
         if (!Double.isFinite(chance) || chance < 0.0 || chance > 100.0) {
-            chance = defaultValue;
-            plugin.getLogger().warning("Invalid " + path + "; using " + defaultValue + " percent.");
+            chance = fallback;
+            plugin.getLogger().warning("Invalid " + path + "; using " + fallback + " percent.");
         }
         return random.nextDouble(100.0) < chance;
     }
@@ -85,7 +80,7 @@ final class CrawlerLootManager implements Listener {
         return new ItemStack(material, amount);
     }
 
-    /** Matches the legacy LOSTLootz Antibiotics item recognized by InfectionManager. */
+    /** Uses the item signature InfectionManager already recognizes; no LOSTLootz API is called. */
     private ItemStack antibiotics() {
         ItemStack item = new ItemStack(Material.PUMPKIN_SEEDS);
         ItemMeta meta = item.getItemMeta();
@@ -96,23 +91,11 @@ final class CrawlerLootManager implements Listener {
         return item;
     }
 
-    /**
-     * Optional runtime bridge to LOSTLootz's own component factory. Reflection keeps
-     * DeadStreets independently loadable when LOSTLootz is absent or disabled.
-     */
-    private ItemStack lostLootzSalvage() {
-        Plugin lostLootz = Bukkit.getPluginManager().getPlugin("LOSTLootz");
-        if (lostLootz == null || !lostLootz.isEnabled()) return null;
-        try {
-            Method factory = lostLootz.getClass().getMethod("createCrawlerSalvageDrop");
-            Object result = factory.invoke(lostLootz);
-            return result instanceof ItemStack item ? item : null;
-        } catch (ReflectiveOperationException | RuntimeException error) {
-            if (!warnedMissingSalvageBridge) {
-                warnedMissingSalvageBridge = true;
-                plugin.getLogger().warning("LOSTLootz crawler salvage bridge unavailable; rare crawler salvage drops are skipped.");
-            }
-            return null;
-        }
+    private ItemStack rareFind(ThreadLocalRandom random) {
+        Material[] pool = {
+                Material.DIAMOND, Material.EMERALD, Material.GOLDEN_APPLE,
+                Material.NAME_TAG, Material.SADDLE, Material.ENDER_PEARL
+        };
+        return new ItemStack(pool[random.nextInt(pool.length)]);
     }
 }

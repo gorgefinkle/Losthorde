@@ -1,11 +1,11 @@
 name: DeadStreets
-version: R08
+version: R09
 main: dev.deadstreets.paper.DeadStreetsPlugin
 api-version: '26.2'
 author: Dead Streets Project
-description: Persistent bite infection, crawler scavenged death loot, walkers, hordes and Metropolis population flags
+description: Independent player bite infection, crawler death loot, walkers, hordes and Metropolis population flags
 load: POSTWORLD
-softdepend: [Metropolis, LOSTLootz]
+softdepend: [Metropolis]
 commands:
   deadstreets:
     description: Dead Streets admin testing and diagnostics
