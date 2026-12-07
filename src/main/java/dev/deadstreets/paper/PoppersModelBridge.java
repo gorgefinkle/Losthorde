@@ -143,7 +143,7 @@ final class PoppersModelBridge implements Listener {
         ActiveModel state = active.get(zombie.getUniqueId());
         if (state == null || state.tracker.isClosed() || state.attacking) return;
         long tick = Bukkit.getCurrentTick();
-        if (tick - state.lastAttackTick < 8) return;
+        if (state.lastAttackTick != Long.MIN_VALUE && tick - state.lastAttackTick < 8) return;
         state.lastAttackTick = tick;
         state.attacking = true;
         state.tracker.stopAnimation("idle");
