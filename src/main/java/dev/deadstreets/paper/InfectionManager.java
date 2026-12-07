@@ -26,6 +26,8 @@ import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.util.Locale;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
@@ -38,6 +40,7 @@ final class InfectionManager implements Listener {
     private final NamespacedKey crawlerKey;
     private final NamespacedKey hordeKey;
     private BukkitTask refreshTask;
+    private final Set<String> invalidChanceWarnings = new HashSet<>();
 
     InfectionManager(DeadStreetsPlugin plugin) {
         this.plugin = plugin;
@@ -49,8 +52,9 @@ final class InfectionManager implements Listener {
     void start() {
         Bukkit.getPluginManager().registerEvents(this, plugin);
         for (Player player : Bukkit.getOnlinePlayers()) restore(player);
-        int interval = Math.max(20, Math.min(1200,
+        int requestedInterval = Math.max(20, Math.min(1200,
                 plugin.getConfig().getInt("infection.poison.refresh-interval-ticks", 100)));
+        int interval = Math.min(requestedInterval, Math.max(20, poisonDurationTicks() / 2));
         refreshTask = Bukkit.getScheduler().runTaskTimer(plugin, this::refreshOnlinePlayers, interval, interval);
     }
 
@@ -144,13 +148,13 @@ final class InfectionManager implements Listener {
         for (Player player : Bukkit.getOnlinePlayers()) {
             if (!isInfected(player)) continue;
             PotionEffect current = player.getPotionEffect(PotionEffectType.POISON);
-            if (current == null || current.getDuration() < 60) applyPoison(player);
+            if (current == null || current.getDuration() < Math.max(40, poisonDurationTicks() / 2))
+                applyPoison(player);
         }
     }
 
     private void applyPoison(Player player) {
-        int duration = Math.max(100, Math.min(72000,
-                plugin.getConfig().getInt("infection.poison.effect-duration-ticks", 300)));
+        int duration = poisonDurationTicks();
         int amplifier = Math.max(0, Math.min(4,
                 plugin.getConfig().getInt("infection.poison.amplifier", 0)));
         player.addPotionEffect(new PotionEffect(PotionEffectType.POISON, duration,
@@ -192,14 +196,28 @@ final class InfectionManager implements Listener {
         return customName != null && ChatColor.stripColor(customName).toLowerCase(Locale.ROOT).contains("crawler");
     }
 
+    private int poisonDurationTicks() {
+        return Math.max(100, Math.min(72000,
+                plugin.getConfig().getInt("infection.poison.effect-duration-ticks", 300)));
+    }
+
     private InfectionRules.Chances chances() {
-        var config = plugin.getConfig();
         return new InfectionRules.Chances(
-                config.getDouble("infection.chance.ordinary-percent", 1.0),
-                config.getDouble("infection.chance.managed-percent", 1.5),
-                config.getDouble("infection.chance.drowned-percent", 2.5),
-                config.getDouble("infection.chance.husk-percent", 3.5),
-                config.getDouble("infection.chance.horde-percent", 5.0),
-                config.getDouble("infection.chance.crawler-percent", 10.0));
+                chance("infection.chance.ordinary-percent", 1.0),
+                chance("infection.chance.managed-percent", 1.5),
+                chance("infection.chance.drowned-percent", 2.5),
+                chance("infection.chance.husk-percent", 3.5),
+                chance("infection.chance.horde-percent", 5.0),
+                chance("infection.chance.crawler-percent", 10.0));
+    }
+
+    private double chance(String path, double fallback) {
+        double value = plugin.getConfig().getDouble(path, fallback);
+        if (!Double.isFinite(value) || value < 0.0 || value > 100.0) {
+            if (invalidChanceWarnings.add(path))
+                plugin.getLogger().warning("Invalid " + path + " value; using " + fallback + " percent.");
+            return fallback;
+        }
+        return value;
     }
 }
