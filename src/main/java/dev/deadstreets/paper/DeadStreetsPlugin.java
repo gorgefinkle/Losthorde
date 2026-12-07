@@ -103,7 +103,7 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
         refreshLoadedZombies();
         population.start();
         hordes.start();
-        getLogger().info("R11: independent player bite infection and crawler death loot enabled; R06 horde arrival, observation and durable quotas retained.");
+        getLogger().info("R12: independent player bite infection and crawler death loot enabled; R06 horde arrival, observation and durable quotas retained.");
     }
     @Override public void onDisable() {
         if (spawners != null) spawners.stop();
@@ -112,6 +112,7 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
         if (infection != null) infection.stop();
         if (crawlerLoot != null) crawlerLoot.stop();
         if (walkerBudget != null) walkerBudget.stop();
+        if (poppers != null) poppers.shutdown();
     }
     /** Mark a zombie as a crawler for death loot only; player infection is independent. */
     public void markCrawlerForLoot(Zombie zombie) {
@@ -168,6 +169,7 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
                 z.setPersistent(true); z.setRemoveWhenFarAway(false);
             }
         }
+        if (poppers != null) poppers.onChunkLoad(chunk);
     }
     void refreshLoadedZombies() {
         for (var world : Bukkit.getWorlds()) for (var chunk : world.getLoadedChunks()) refreshExistingZombies(chunk);
@@ -227,7 +229,7 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
     }
     @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (args.length == 0 || args[0].equalsIgnoreCase("status")) {
-            sender.sendMessage(ChatColor.GRAY + "Dead Streets R11 | infection=" + (getConfig().getBoolean("infection.enabled",true) ? "enabled" : "disabled") + " | managed spawners: " + spawners.size()
+            sender.sendMessage(ChatColor.GRAY + "Dead Streets R12 | infection=" + (getConfig().getBoolean("infection.enabled",true) ? "enabled" : "disabled") + " | managed spawners: " + spawners.size()
                 + " | quota="+walkerBudget.reserved()+"/"+walkerBudget.maximum()+" denied="+walkerBudget.denied()+" | " + hordes.status() + " | Metropolis: " + (population.enabled()?population.status():"activation disabled"));
             return true;
         }
