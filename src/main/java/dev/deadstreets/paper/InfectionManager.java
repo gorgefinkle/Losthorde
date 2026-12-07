@@ -68,10 +68,6 @@ final class InfectionManager implements Listener {
         return value != null && value == (byte) 1;
     }
 
-    void markCrawler(Zombie zombie) {
-        zombie.getPersistentDataContainer().set(crawlerKey, PersistentDataType.BYTE, (byte) 1);
-    }
-
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onZombieHit(EntityDamageByEntityEvent event) {
         if (!(event.getDamager() instanceof Zombie zombie) || !(event.getEntity() instanceof Player player)) return;
