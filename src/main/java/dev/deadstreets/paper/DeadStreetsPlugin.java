@@ -51,6 +51,7 @@ import java.util.Objects;
 /** Dead Streets: Paper zombie gameplay, persistent populations, opt-in experimental hordes. */
 public final class DeadStreetsPlugin extends JavaPlugin implements Listener, CommandExecutor {
     private NamespacedKey walkerTag;
+    private NamespacedKey crawlerLootTag;
     private SpawnerManager spawners;
     private PopulationManager population;
     private HordeManager hordes;
@@ -85,6 +86,7 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
     @Override public void onEnable() {
         saveDefaultConfig();
         walkerTag = new NamespacedKey(this, "dead_streets_walker");
+        crawlerLootTag = new NamespacedKey(this, "crawler_loot_v1");
         walkerBudget = new WalkerBudget(this);
         walkerBudget.load();
         spawners = new SpawnerManager(this);
@@ -99,7 +101,7 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
         refreshLoadedZombies();
         population.start();
         hordes.start();
-        getLogger().info("R08: persistent bite infection and crawler death loot enabled; R06 horde arrival, observation and durable quotas retained.");
+        getLogger().info("R09: independent player bite infection and crawler death loot enabled; R06 horde arrival, observation and durable quotas retained.");
     }
     @Override public void onDisable() {
         if (spawners != null) spawners.stop();
@@ -109,10 +111,10 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
         if (crawlerLoot != null) crawlerLoot.stop();
         if (walkerBudget != null) walkerBudget.stop();
     }
-    /** Mark a crawler model for its per-hit infection profile and crawler-specific death loot. */
-    public void markCrawlerInfectious(Zombie zombie) {
+    /** Mark a zombie as a crawler for death loot only; player infection is independent. */
+    public void markCrawlerForLoot(Zombie zombie) {
         if (zombie == null) throw new IllegalArgumentException("zombie is required");
-        zombie.getPersistentDataContainer().set(new NamespacedKey(this, "crawler_infectious"), PersistentDataType.BYTE, (byte) 1);
+        zombie.getPersistentDataContainer().set(crawlerLootTag, PersistentDataType.BYTE, (byte) 1);
     }
     public void markWalker(Zombie zombie) {
         zombie.getPersistentDataContainer().set(walkerTag, PersistentDataType.BYTE, (byte) 1);
@@ -216,7 +218,7 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
     }
     @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (args.length == 0 || args[0].equalsIgnoreCase("status")) {
-            sender.sendMessage(ChatColor.GRAY + "Dead Streets R07 | infection=" + (getConfig().getBoolean("infection.enabled",true) ? "enabled" : "disabled") + " | managed spawners: " + spawners.size()
+            sender.sendMessage(ChatColor.GRAY + "Dead Streets R09 | infection=" + (getConfig().getBoolean("infection.enabled",true) ? "enabled" : "disabled") + " | managed spawners: " + spawners.size()
                 + " | quota="+walkerBudget.reserved()+"/"+walkerBudget.maximum()+" denied="+walkerBudget.denied()+" | " + hordes.status() + " | Metropolis: " + (population.enabled()?population.status():"activation disabled"));
             return true;
         }
