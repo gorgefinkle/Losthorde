@@ -14,10 +14,10 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
-import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
@@ -31,8 +31,8 @@ import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * Persistent bite infection. The PDC flag survives logout/death; poison is refreshed
- * while infected and can be cleared by milk or the compatible legacy-format Antibiotics item.
+ * Player bite infection survives logout/restart while the player is alive; death clears it.
+ * Poison is refreshed while infected and can also be cleared by milk or Antibiotics.
  */
 final class InfectionManager implements Listener {
     private final DeadStreetsPlugin plugin;
@@ -105,8 +105,13 @@ final class InfectionManager implements Listener {
         Bukkit.getScheduler().runTask(plugin, () -> restore(event.getPlayer()));
     }
 
-    @EventHandler public void onRespawn(PlayerRespawnEvent event) {
-        Bukkit.getScheduler().runTask(plugin, () -> restore(event.getPlayer()));
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onDeath(PlayerDeathEvent event) {
+        Player player = event.getEntity();
+        if (!isInfected(player)) return;
+        player.getPersistentDataContainer().remove(infectionKey);
+        player.removePotionEffect(PotionEffectType.POISON);
+        plugin.getLogger().fine("Player " + player.getUniqueId() + " infection cleared on death.");
     }
 
     private void infect(Player player, InfectionRules.Profile profile) {
@@ -118,7 +123,7 @@ final class InfectionManager implements Listener {
                 ChatColor.YELLOW + "Antibiotics or milk will clear the poison.", 5, 80, 15);
         player.sendMessage(ChatColor.DARK_RED + "[INFECTION] " + ChatColor.RED
                 + "A zombie bite has infected you.");
-        player.sendMessage(ChatColor.GOLD + "The poison will keep returning until treated. Use the "
+        player.sendMessage(ChatColor.GOLD + "The infection lasts until treated or death. Use the "
                 + ChatColor.GREEN + "Antibiotics" + ChatColor.GOLD + " item (right-click), or drink a "
                 + ChatColor.WHITE + "Milk Bucket" + ChatColor.GOLD + " to clear it.");
     }
