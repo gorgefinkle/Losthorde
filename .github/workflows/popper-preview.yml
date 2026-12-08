@@ -1,0 +1,29 @@
+name: Popper animation previews
+on:
+  push:
+    branches:
+      - preview/popper-hulk-motion
+jobs:
+  render-previews:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install preview dependencies
+        run: python -m pip install --disable-pip-version-check pillow numpy
+      - name: Render Hulk-weighted Popper previews
+        run: python tools/render_popper_hulk_previews.py
+      - name: Package previews
+        run: |
+          cd popper_hulk_motion_previews
+          zip -9 -r ../Popper_Hulk_Motion_Previews.zip .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Popper_Hulk_Motion_Previews
+          path: Popper_Hulk_Motion_Previews.zip
+          if-no-files-found: error
+          retention-days: 7
