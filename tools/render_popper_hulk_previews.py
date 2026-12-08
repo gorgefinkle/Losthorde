@@ -503,6 +503,26 @@ def draw_face(canvas, verts, normal, uv, face_def, scale, center):
 
 def draw_scene(pose_data, scale, center, t=0.0, death=False, particles_seed=1337):
     canvas=background()
+
+    # A restrained matte floor plane makes fragment height and ground contact
+    # legible throughout the fall and after the pieces have landed.
+    floor_world = [
+        np.array([-110.0,0.0,-85.0]),
+        np.array([110.0,0.0,-85.0]),
+        np.array([110.0,0.0,85.0]),
+        np.array([-110.0,0.0,85.0])
+    ]
+    floor_screen = [project(point,scale,center)[0] for point in floor_world]
+    floor_draw = ImageDraw.Draw(canvas)
+    floor_draw.polygon(floor_screen, fill=(20,28,31,255),
+                       outline=(48,61,61,210))
+    # A few fine seams give the floor a readable plane without distracting grids.
+    for zline in (-55.0, -20.0, 20.0, 55.0):
+        seam = [
+            project(np.array([-110.0,0.0,zline]),scale,center)[0],
+            project(np.array([110.0,0.0,zline]),scale,center)[0]
+        ]
+        floor_draw.line(seam, fill=(34,44,46,105), width=1)
     # Keep a small contact shadow at his original footing; it fades as he
     # breaks apart rather than suggesting a body landing on the ground.
     shadow=Image.new("RGBA",(W,H),(0,0,0,0))
@@ -601,6 +621,24 @@ def render_clip(name,duration,keys,death=False):
             p["_fragment_states"] = build_fragment_states(p,t)
         poses.append(p)
         frame_times.append(t)
+    if death:
+        final_states = poses[-1].get("_fragment_states", {})
+        if len(final_states) != len(EXPLOSION_PARTS):
+            raise RuntimeError(
+                f"Expected {len(EXPLOSION_PARTS)} detached fragments, got {len(final_states)}"
+            )
+        airborne = {
+            name: round(float(state["bottom_y"]), 3)
+            for name,state in final_states.items()
+            if not state["landed"] or float(state["bottom_y"]) > 0.12
+        }
+        if airborne:
+            raise RuntimeError(f"Fragments did not reach the floor by the final frame: {airborne}")
+        print(
+            f"ground-contact check: {len(final_states)} of {len(EXPLOSION_PARTS)} "
+            "authored fragments reached y=0"
+        )
+
     # Find a fixed fit for the entire clip from transformed model corners.
     all_projected=[]
     for p in poses:
