@@ -69,34 +69,39 @@ ORIGINS["shin_l"] = np.array([-4, 5, 0], dtype=float)
 
 # (pivot, launch velocity, angular velocity). Values are preview-space only.
 # Cubes sharing a key stay together as a recognizable anatomical section.
+# (pivot, launch velocity, angular velocity, release delay).
+# Related cubes share a transform so the head, limbs and feet read as real parts.
+# The release is compact and mid-air: enough separation to read, without a long
+# ragdoll/debris phase or giant arena-wide scatter.
+BURST_TIME = 0.52
+DEATH_DURATION = 1.55
 EXPLOSION_PARTS = {
-    "enlarged zombie head": ((0,35,-1), (-28,25,8), (300,260,420)),
-    "heavy square jaw": ((0,35,-1), (-28,25,8), (300,260,420)),
-    "neck core": ((0,31,-1), (-15,18,0), (340,260,320)),
-    "upper torso shirt block": ((0,27,0), (0,24,-4), (220,300,280)),
-    "broad shoulder yoke": ((0,29,0), (0,24,-4), (220,300,280)),
-    "forward shirt chest panel": ((0,27,-3), (0,24,-4), (220,300,280)),
-    "front waist band": ((0,13,-3), (0,4,5), (240,340,260)),
-    "central torso abdomen": ((0,17,0), (0,11,8), (240,300,220)),
-    "lower forward belly voxel": ((0,14,-5), (0,11,8), (240,300,220)),
-    "upper forward belly voxel": ((0,19,-5), (0,11,8), (240,300,220)),
-    "lower hanging belly lip": ((0,10,-4), (0,11,8), (240,300,220)),
-    "left abdomen side lobe": ((-8,16,0), (-36,20,4), (300,260,360)),
-    "right abdomen side lobe": ((8,16,0), (36,20,-4), (300,260,360)),
-    "right upper arm": ((10,27,0), (45,23,-4), (320,280,420)),
-    "right swollen forearm": ((10,20.5,-1), (58,29,8), (380,300,500)),
-    "right block hand": ((10,20.5,-1), (58,29,8), (380,300,500)),
-    "left upper arm": ((-10,27,0), (-45,22,4), (320,280,420)),
-    "left swollen forearm": ((-10,20.5,-1), (-58,28,-8), (380,300,500)),
-    "left block hand": ((-10,20.5,-1), (-58,28,-8), (380,300,500)),
-    "right upper leg": ((4,9,0), (28,16,-3), (360,260,360)),
-    "right lower leg": ((4,5,0), (40,22,-5), (420,320,500)),
-    "right broad foot": ((4,2,0), (52,15,-8), (380,360,540)),
-    "left upper leg": ((-4,9,0), (-28,16,3), (360,260,360)),
-    "left lower leg": ((-4,5,0), (-40,22,5), (420,320,500)),
-    "left broad foot": ((-4,2,0), (-52,15,8), (380,360,540)),
+    "enlarged zombie head": ((0,35,-1), (-13,17,7), (95,130,160), 0.00),
+    "heavy square jaw": ((0,35,-1), (-13,17,7), (95,130,160), 0.00),
+    "neck core": ((0,31,-1), (-7,11,1), (120,150,180), 0.025),
+    "upper torso shirt block": ((0,27,0), (0,12,-3), (80,110,90), 0.00),
+    "broad shoulder yoke": ((0,29,0), (0,12,-3), (80,110,90), 0.00),
+    "forward shirt chest panel": ((0,27,-3), (0,12,-3), (80,110,90), 0.00),
+    "front waist band": ((0,13,-3), (0,5,3), (100,140,110), 0.07),
+    "central torso abdomen": ((0,17,0), (0,7,5), (90,120,100), 0.035),
+    "lower forward belly voxel": ((0,14,-5), (0,7,5), (90,120,100), 0.035),
+    "upper forward belly voxel": ((0,19,-5), (0,7,5), (90,120,100), 0.035),
+    "lower hanging belly lip": ((0,10,-4), (0,7,5), (90,120,100), 0.06),
+    "left abdomen side lobe": ((-8,16,0), (-17,11,2), (120,145,170), 0.025),
+    "right abdomen side lobe": ((8,16,0), (17,11,-2), (120,145,170), 0.025),
+    "right upper arm": ((10,27,0), (22,12,-2), (130,150,185), 0.035),
+    "right swollen forearm": ((10,20.5,-1), (28,14,4), (155,180,210), 0.075),
+    "right block hand": ((10,20.5,-1), (28,14,4), (155,180,210), 0.075),
+    "left upper arm": ((-10,27,0), (-22,12,2), (130,150,185), 0.035),
+    "left swollen forearm": ((-10,20.5,-1), (-28,14,-4), (155,180,210), 0.075),
+    "left block hand": ((-10,20.5,-1), (-28,14,-4), (155,180,210), 0.075),
+    "right upper leg": ((4,9,0), (13,5,-1), (110,140,145), 0.09),
+    "right lower leg": ((4,5,0), (18,7,-3), (140,165,190), 0.13),
+    "right broad foot": ((4,2,0), (22,5,-5), (155,180,210), 0.17),
+    "left upper leg": ((-4,9,0), (-13,5,1), (110,140,145), 0.09),
+    "left lower leg": ((-4,5,0), (-18,7,3), (140,165,190), 0.13),
+    "left broad foot": ((-4,2,0), (-22,5,5), (155,180,210), 0.17),
 }
-
 def get_chain(element):
     chain = list(ELEMENT_CHAIN.get(element["uuid"], []))
     name = element.get("name", "")
@@ -118,13 +123,13 @@ def apply_pose(point, chain, pose, element=None):
         r = rot_matrix(data.get("r", (0,0,0)))
         p = origin + r @ (p - origin) + np.array(data.get("p", (0,0,0)), dtype=float)
 
-    # At the death burst, move intact pieces of the authored model as rigid,
-    # textured body parts. Each part keeps its real cube geometry and UVs.
+    # Release the authored, textured body sections at staggered instants
+    # during the stagger. Each piece tumbles around its own anatomical pivot.
     if element is not None and "_explode_t" in pose:
         part = EXPLOSION_PARTS.get(element.get("name", ""))
         if part:
-            pivot, velocity, spin = part
-            elapsed = max(0.0, float(pose["_explode_t"]) - 0.98)
+            pivot, velocity, spin, release_delay = part
+            elapsed = max(0.0, float(pose["_explode_t"]) - BURST_TIME - release_delay)
             if elapsed > 0.0:
                 pivot_world = np.array(pivot, dtype=float)
                 for group_name in reversed(chain):
@@ -135,7 +140,9 @@ def apply_pose(point, chain, pose, element=None):
                         data.get("p", (0,0,0)), dtype=float)
                 tumble = rot_matrix(np.array(spin, dtype=float) * elapsed)
                 displacement = np.array(velocity, dtype=float) * elapsed
-                displacement[1] -= 17.0 * elapsed * elapsed
+                # A restrained arc gives the pieces lift without turning this
+                # into a body falling onto the floor.
+                displacement[1] -= 5.0 * elapsed * elapsed
                 p = pivot_world + tumble @ (p - pivot_world) + displacement
     return p
 
@@ -227,45 +234,41 @@ HIT = [
 # A heavy stagger, failed recovery, then a backward crash. Preview-only shin pivots
 # let the knees buckle even though the production model has no knee bones.
 DEATH = [
+    # A hit interrupts his gait. He lurches, catches himself, and begins to
+    # spread his arms before the body bursts apart while still upright.
     (0.00, pose()),
-    (0.14, pose(root={"r":(0,0,0),"p":(0,0,2)},
-                 pelvis=(12,0,0), belly=(4,0,0), chest=(39,0,0), neck=(15,0,0), head=(30,0,0),
-                 arm_r=(-20,0,108), forearm_r=(88,0,0),
-                 arm_l=(30,0,-38), forearm_l=(48,0,0))),
-    (0.38, pose(root={"r":(0,0,0),"p":(0,-1,5)},
-                 pelvis=(20,0,0), belly=(8,0,0), chest=(48,0,0), neck=(20,0,0), head=(34,0,0),
-                 arm_r=(-34,0,126), forearm_r=(102,0,0),
-                 arm_l=(8,0,-70), forearm_l=(58,0,0),
-                 leg_r=(28,0,8), shin_r=(82,0,0),
-                 leg_l=(-10,0,-5), shin_l=(38,0,0))),
-    (0.66, pose(root={"r":(42,0,0),"p":(0,-1,2)},
-                 pelvis=(15,0,0), belly=(3,0,0), chest=(25,0,0), neck=(10,0,0), head=(20,0,0),
-                 arm_r=(-28,0,92), forearm_r=(82,0,0),
-                 arm_l=(-4,0,-50), forearm_l=(52,0,0),
-                 leg_r=(34,0,5), shin_r=(78,0,0),
-                 leg_l=(-18,0,-5), shin_l=(48,0,0))),
-    (0.98, pose(root={"r":(86,0,0),"p":(0,4,0)},
-                 pelvis=(0,0,0), belly=(0,0,0), chest=(8,0,0), neck=(2,0,0), head=(8,0,0),
-                 arm_r=(-20,0,65), forearm_r=(76,0,0),
-                 arm_l=(-12,0,-34), forearm_l=(56,0,0),
-                 leg_r=(22,0,0), shin_r=(68,0,0),
-                 leg_l=(-14,0,0), shin_l=(38,0,0))),
-    (1.55, pose(root={"r":(88,0,0),"p":(0,4,0)},
-                 pelvis=(0,0,0), belly=(0,0,0), chest=(3,0,0), neck=(0,0,0), head=(4,0,0),
-                 arm_r=(-14,0,54), forearm_r=(68,0,0),
-                 arm_l=(-8,0,-28), forearm_l=(48,0,0),
-                 leg_r=(18,0,0), shin_r=(62,0,0),
-                 leg_l=(-12,0,0), shin_l=(34,0,0)))
+    (0.12, pose(root={"r":(0,0,0),"p":(0,0,1)},
+                 pelvis=(5,0,0), belly=(5,0,0), chest=(16,0,-5),
+                 neck=(7,0,0), head=(13,0,0),
+                 arm_r=(-16,0,34), forearm_r=(42,0,0),
+                 arm_l=(10,0,-25), forearm_l=(32,0,0))),
+    (0.30, pose(root={"r":(0,0,0),"p":(0,0,2)},
+                 pelvis=(10,0,0), belly=(8,0,0), chest=(27,0,12),
+                 neck=(12,0,0), head=(23,0,0),
+                 arm_r=(-30,0,64), forearm_r=(62,0,0),
+                 arm_l=(17,0,-52), forearm_l=(50,0,0),
+                 leg_r=(5,0,3), leg_l=(-4,0,-3))),
+    (0.48, pose(root={"r":(0,0,0),"p":(0,0,2)},
+                 pelvis=(12,0,0), belly=(9,0,0), chest=(34,0,22),
+                 neck=(15,0,0), head=(29,0,0),
+                 arm_r=(-38,0,82), forearm_r=(70,0,0),
+                 arm_l=(22,0,-68), forearm_l=(58,0,0),
+                 leg_r=(6,0,4), leg_l=(-5,0,-4))),
+    (0.70, pose(root={"r":(0,0,0),"p":(0,0,2)},
+                 pelvis=(12,0,0), belly=(9,0,0), chest=(34,0,22),
+                 neck=(15,0,0), head=(29,0,0),
+                 arm_r=(-38,0,82), forearm_r=(70,0,0),
+                 arm_l=(22,0,-68), forearm_l=(58,0,0),
+                 leg_r=(6,0,4), leg_l=(-5,0,-4))),
+    (DEATH_DURATION, pose())
 ]
-
 CLIPS = [
     ("attack_hulk_style", 1.22, ATTACK, False),
     ("hit_received_hulk_style", 1.08, HIT, False),
-    ("death_explosion_hulk_style", 1.55, DEATH, True)
+    ("death_explosion_hulk_style", DEATH_DURATION, DEATH, True)
 ]
 
-# Side-biased three-quarter view: the punch travels visibly toward screen-right,
-# and the backward death fall reads as a horizontal collapse rather than foreshortening.
+# Side-biased three-quarter view keeps the stagger and detached body parts readable.
 CAM = np.array([0.76, 0.13, -0.64], dtype=float)
 CAM /= np.linalg.norm(CAM)
 WORLD_UP = np.array([0,1,0], dtype=float)
@@ -387,15 +390,15 @@ def draw_face(canvas, verts, normal, uv, face_def, scale, center):
 
 def draw_scene(pose_data, scale, center, t=0.0, death=False, particles_seed=1337):
     canvas=background()
-    # Ground shadow follows the body from the standing pose to the prone landing.
+    # Keep a small contact shadow at his original footing; it fades as he
+    # breaks apart rather than suggesting a body landing on the ground.
     shadow=Image.new("RGBA",(W,H),(0,0,0,0))
     sd=ImageDraw.Draw(shadow)
-    prone=death and t>=0.90
-    shadow_world=np.array([0,0,18 if prone else 0],dtype=float)
-    (sx,sy),_=project(shadow_world,scale,center)
-    rx=132 if prone else 76
-    ry=16 if prone else 11
-    sd.ellipse((sx-rx,sy-ry,sx+rx,sy+ry),fill=(0,0,0,88))
+    (sx,sy),_=project(np.array([0,0,0],dtype=float),scale,center)
+    alpha=88
+    if death and t>=BURST_TIME:
+        alpha=int(88*max(0.0,1.0-(t-BURST_TIME)*1.5))
+    sd.ellipse((sx-76,sy-11,sx+76,sy+11),fill=(0,0,0,alpha))
     shadow=shadow.filter(ImageFilter.GaussianBlur(11))
     canvas.alpha_composite(shadow)
 
@@ -407,28 +410,6 @@ def draw_scene(pose_data, scale, center, t=0.0, death=False, particles_seed=1337
     for _,verts,n,uv,fdef in faces:
         draw_face(canvas,verts,n,uv,fdef,scale,center)
 
-    if death and t >= 0.98:
-        elapsed=t-0.98
-        burst_center=apply_pose([0,17,-1],["root","pelvis","belly"],pose_data)
-        screen,_=project(burst_center,scale,center)
-        fade=max(0.0,1.0-elapsed/0.48)
-        if fade>0:
-            # A brief pressure ring and muted dust puff sit behind the real flying
-            # model fragments; no substitute cubes are drawn over the character.
-            radius=8+elapsed*145
-            dust=Image.new("RGBA",(W,H),(0,0,0,0))
-            dd=ImageDraw.Draw(dust)
-            dd.ellipse((screen[0]-radius,screen[1]-radius*0.38,
-                        screen[0]+radius,screen[1]+radius*0.38),
-                       outline=(170,181,154,int(155*fade)),width=4)
-            for k in range(7):
-                ox=(k-3)*17
-                oy=((k%3)-1)*7
-                rr=8+elapsed*28+(k%2)*5
-                dd.ellipse((screen[0]+ox-rr,screen[1]+oy-rr*0.52,
-                            screen[0]+ox+rr,screen[1]+oy+rr*0.52),
-                           fill=(112,124,111,int(54*fade)))
-            canvas.alpha_composite(dust.filter(ImageFilter.GaussianBlur(2.4)))
     return canvas.convert("RGB")
 
 def strip_duplicate_local_palettes(path):
@@ -552,8 +533,9 @@ def main():
     sd=ImageDraw.Draw(sheet)
     for row,(name,frames) in enumerate(rendered):
         if name.startswith("death"):
-            idxs=[0, int((0.98/1.55)*(len(frames)-1)),
-                  int((1.28/1.55)*(len(frames)-1)), len(frames)-1]
+            sample_times=[0.0, 0.30, BURST_TIME+0.12, DEATH_DURATION-0.08]
+            idxs=[min(len(frames)-1, int(round(t/DEATH_DURATION*(len(frames)-1))))
+                  for t in sample_times]
         else:
             idxs=[0, int(len(frames)*0.28), int(len(frames)*0.52), len(frames)-1]
         for col,idx in enumerate(idxs):
@@ -563,8 +545,8 @@ def main():
     sheet.save(OUT/"hulk_motion_contact_sheet.png")
     (OUT/"README.txt").write_text(
         "Preview-only Hulk-weighted Popper motion studies. Source model is unchanged.\\n"
-        "Rig-only preview adjustments: forearm pivots moved to elbow line Y=20.5;\\n"
-        "preview-only knee hinges added for lower legs during the fall.\\n"
+        "Attack is softened; death is a mid-stagger breakup with no ragdoll fall.\\n"
+        "Original textured model cubes and UV rectangles are preserved in these previews.\\n"
         "These previews are software renders, not native Blockbench/BetterModel playback.\\n",
         encoding="utf-8")
     print("output:",OUT)
