@@ -67,6 +67,36 @@ ORIGINS["forearm_l"] = np.array([-10, 20.5, -1], dtype=float)
 ORIGINS["shin_r"] = np.array([4, 5, 0], dtype=float)
 ORIGINS["shin_l"] = np.array([-4, 5, 0], dtype=float)
 
+# (pivot, launch velocity, angular velocity). Values are preview-space only.
+# Cubes sharing a key stay together as a recognizable anatomical section.
+EXPLOSION_PARTS = {
+    "enlarged zombie head": ((0,35,-1), (4,17,1), (240,180,360)),
+    "heavy square jaw": ((0,35,-1), (4,17,1), (240,180,360)),
+    "neck core": ((0,31,-1), (2,11,0), (300,220,260)),
+    "upper torso shirt block": ((0,27,0), (0,9,-1), (170,240,220)),
+    "broad shoulder yoke": ((0,29,0), (0,9,-1), (170,240,220)),
+    "forward shirt chest panel": ((0,27,-3), (0,9,-1), (170,240,220)),
+    "front waist band": ((0,13,-3), (0,3,1), (180,260,180)),
+    "central torso abdomen": ((0,17,0), (0,5,2), (180,220,160)),
+    "lower forward belly voxel": ((0,14,-5), (0,5,2), (180,220,160)),
+    "upper forward belly voxel": ((0,19,-5), (0,5,2), (180,220,160)),
+    "lower hanging belly lip": ((0,10,-4), (0,5,2), (180,220,160)),
+    "left abdomen side lobe": ((-8,16,0), (-6,8,0), (220,180,260)),
+    "right abdomen side lobe": ((8,16,0), (6,8,0), (220,180,260)),
+    "right upper arm": ((10,27,0), (16,10,-1), (260,220,360)),
+    "right swollen forearm": ((10,20.5,-1), (22,12,1), (320,240,420)),
+    "right block hand": ((10,20.5,-1), (22,12,1), (320,240,420)),
+    "left upper arm": ((-10,27,0), (-16,9,1), (260,220,360)),
+    "left swollen forearm": ((-10,20.5,-1), (-22,12,-1), (320,240,420)),
+    "left block hand": ((-10,20.5,-1), (-22,12,-1), (320,240,420)),
+    "right upper leg": ((4,9,0), (10,5,-1), (300,220,280)),
+    "right lower leg": ((4,5,0), (16,10,-2), (360,260,420)),
+    "right broad foot": ((4,2,0), (22,5,-3), (320,300,460)),
+    "left upper leg": ((-4,9,0), (-10,5,1), (300,220,280)),
+    "left lower leg": ((-4,5,0), (-16,10,2), (360,260,420)),
+    "left broad foot": ((-4,2,0), (-22,5,3), (320,300,460)),
+}
+
 def get_chain(element):
     chain = list(ELEMENT_CHAIN.get(element["uuid"], []))
     name = element.get("name", "")
@@ -87,6 +117,26 @@ def apply_pose(point, chain, pose, element=None):
         origin = ORIGINS.get(name, np.zeros(3))
         r = rot_matrix(data.get("r", (0,0,0)))
         p = origin + r @ (p - origin) + np.array(data.get("p", (0,0,0)), dtype=float)
+
+    # At the death burst, move intact pieces of the authored model as rigid,
+    # textured body parts. Each part keeps its real cube geometry and UVs.
+    if element is not None and "_explode_t" in pose:
+        part = EXPLOSION_PARTS.get(element.get("name", ""))
+        if part:
+            pivot, velocity, spin = part
+            elapsed = max(0.0, float(pose["_explode_t"]) - 0.98)
+            if elapsed > 0.0:
+                pivot_world = np.array(pivot, dtype=float)
+                for group_name in reversed(chain):
+                    data = pose.get(group_name, {})
+                    origin = ORIGINS.get(group_name, np.zeros(3))
+                    r = rot_matrix(data.get("r", (0,0,0)))
+                    pivot_world = origin + r @ (pivot_world - origin) + np.array(
+                        data.get("p", (0,0,0)), dtype=float)
+                tumble = rot_matrix(np.array(spin, dtype=float) * elapsed)
+                displacement = np.array(velocity, dtype=float) * elapsed
+                displacement[1] -= 17.0 * elapsed * elapsed
+                p = pivot_world + tumble @ (p - pivot_world) + displacement
     return p
 
 def interp_pose(keys, t):
@@ -126,21 +176,21 @@ def pose(**kwargs):
 # unmistakable power stroke, then let the body and arms settle with a delay.
 ATTACK = [
     (0.00, pose()),
-    (0.22, pose(pelvis=(0,-16,-3), chest=(-13,-24,-5), neck=(4,0,0), head=(8,0,4),
-                 arm_r=(-48,0,9), forearm_r=(94,0,0),
-                 arm_l=(24,0,-24), forearm_l=(54,0,0))),
-    (0.37, pose(pelvis=(-5,18,2), chest=(-30,34,7), neck=(-5,0,-2), head=(4,0,-4),
-                 arm_r=(82,0,4), forearm_r=(2,0,0),
-                 arm_l=(32,0,-24), forearm_l=(46,0,0))),
-    (0.48, pose(pelvis=(-2,24,1), chest=(-25,42,5), neck=(-2,0,-2), head=(0,0,-3),
-                 arm_r=(102,0,2), forearm_r=(-4,0,0),
-                 arm_l=(26,0,-18), forearm_l=(38,0,0))),
-    (0.68, pose(pelvis=(6,12,-1), chest=(-7,18,0), neck=(0,0,0), head=(-5,0,2),
-                 arm_r=(78,0,1), forearm_r=(12,0,0),
-                 arm_l=(17,0,-12), forearm_l=(30,0,0))),
-    (0.94, pose(pelvis=(4,3,0), chest=(5,7,0), head=(-2,0,0),
-                 arm_r=(38,0,0), forearm_r=(34,0,0),
-                 arm_l=(8,0,-8), forearm_l=(20,0,0))),
+    (0.22, pose(pelvis=(0,-14,-3), chest=(-11,-20,-4), neck=(3,0,0), head=(7,0,3),
+                 arm_r=(-40,0,8), forearm_r=(80,0,0),
+                 arm_l=(20,0,-20), forearm_l=(46,0,0))),
+    (0.37, pose(pelvis=(-4,15,2), chest=(-25,28,6), neck=(-4,0,-2), head=(3,0,-3),
+                 arm_r=(70,0,3), forearm_r=(2,0,0),
+                 arm_l=(27,0,-20), forearm_l=(39,0,0))),
+    (0.48, pose(pelvis=(-2,20,1), chest=(-21,35,4), neck=(-2,0,-2), head=(0,0,-3),
+                 arm_r=(88,0,2), forearm_r=(-3,0,0),
+                 arm_l=(22,0,-16), forearm_l=(32,0,0))),
+    (0.68, pose(pelvis=(5,10,-1), chest=(-6,15,0), neck=(0,0,0), head=(-4,0,2),
+                 arm_r=(67,0,1), forearm_r=(10,0,0),
+                 arm_l=(14,0,-10), forearm_l=(26,0,0))),
+    (0.94, pose(pelvis=(3,2,0), chest=(4,6,0), head=(-2,0,0),
+                 arm_r=(32,0,0), forearm_r=(29,0,0),
+                 arm_l=(7,0,-7), forearm_l=(17,0,0))),
     (1.22, pose(pelvis=(0,0,0), chest=(0,0,0), neck=(0,0,0), head=(0,0,0),
                  arm_r=(0,0,0), forearm_r=(0,0,0),
                  arm_l=(0,0,0), forearm_l=(0,0,0)))
@@ -360,47 +410,25 @@ def draw_scene(pose_data, scale, center, t=0.0, death=False, particles_seed=1337
     if death and t >= 0.98:
         elapsed=t-0.98
         burst_center=apply_pose([0,17,-1],["root","pelvis","belly"],pose_data)
-        # Expanding, controlled voxel blast: larger chunks travel clear of the body.
-        palette=[(74,101,68),(103,128,82),(21,126,128),(8,91,96),
-                 (51,44,108),(129,119,91),(62,76,68)]
-        d=ImageDraw.Draw(canvas)
-        for i in range(32):
-            theta=(i/32.0)*math.tau + 0.13
-            speed=21.0 + (i%6)*2.4
-            vx=math.cos(theta)*speed*0.82
-            vz=math.sin(theta)*speed*0.82
-            vy=8.0 + (i%7)*2.1
-            pos=np.array(burst_center)+np.array([vx*elapsed,
-                                                  vy*elapsed-9.0*elapsed*elapsed,
-                                                  vz*elapsed])
-            screen,_=project(pos,scale,center)
-            size=(1.15+(i%4)*0.28)*scale
-            col=palette[i%len(palette)]
-            r=max(4.0,size*0.58)
-            d.rectangle((screen[0]-r,screen[1]-r,screen[0]+r,screen[1]+r),
-                        fill=(*col,250),outline=(12,20,20,235),width=1)
         screen,_=project(burst_center,scale,center)
-        # Two fading shock rings and a broad desaturated smoke plume, not a flashing color burst.
-        fade=max(0.0,1.0-elapsed/0.64)
+        fade=max(0.0,1.0-elapsed/0.48)
         if fade>0:
-            rad=10+elapsed*220
+            # A brief pressure ring and muted dust puff sit behind the real flying
+            # model fragments; no substitute cubes are drawn over the character.
+            radius=8+elapsed*145
             dust=Image.new("RGBA",(W,H),(0,0,0,0))
             dd=ImageDraw.Draw(dust)
-            dd.ellipse((screen[0]-rad,screen[1]-rad*0.42,
-                        screen[0]+rad,screen[1]+rad*0.42),
-                       outline=(170,181,154,int(220*fade)),width=5)
-            inner=rad*0.72
-            dd.ellipse((screen[0]-inner,screen[1]-inner*0.42,
-                        screen[0]+inner,screen[1]+inner*0.42),
-                       outline=(133,151,132,int(150*fade)),width=3)
-            for k in range(9):
-                ox=(k-4)*15
-                oy=((k%3)-1)*8
-                rr=15+elapsed*44+(k%2)*7
-                dd.ellipse((screen[0]+ox-rr,screen[1]+oy-rr*0.54,
-                            screen[0]+ox+rr,screen[1]+oy+rr*0.54),
-                           fill=(112,124,111,int(76*fade)))
-            canvas.alpha_composite(dust.filter(ImageFilter.GaussianBlur(2.8)))
+            dd.ellipse((screen[0]-radius,screen[1]-radius*0.38,
+                        screen[0]+radius,screen[1]+radius*0.38),
+                       outline=(170,181,154,int(155*fade)),width=4)
+            for k in range(7):
+                ox=(k-3)*17
+                oy=((k%3)-1)*7
+                rr=8+elapsed*28+(k%2)*5
+                dd.ellipse((screen[0]+ox-rr,screen[1]+oy-rr*0.52,
+                            screen[0]+ox+rr,screen[1]+oy+rr*0.52),
+                           fill=(112,124,111,int(54*fade)))
+            canvas.alpha_composite(dust.filter(ImageFilter.GaussianBlur(2.4)))
     return canvas.convert("RGB")
 
 def strip_duplicate_local_palettes(path):
@@ -460,6 +488,8 @@ def render_clip(name,duration,keys,death=False):
     for i in range(count):
         t=duration*i/(count-1)
         p=interp_pose(keys,t)
+        if death:
+            p["_explode_t"] = t
         poses.append(p)
         frame_times.append(t)
     # Find a fixed fit for the entire clip from transformed model corners.
