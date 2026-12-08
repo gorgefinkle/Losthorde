@@ -71,7 +71,7 @@ ORIGINS["forearm_l"] = np.array([-10, 20.5, -1], dtype=float)
 # The release is compact and mid-air: enough separation to read, without a long
 # ragdoll/debris phase or giant arena-wide scatter.
 BURST_TIME = 0.52
-DEATH_DURATION = 1.55
+DEATH_DURATION = 2.85
 EXPLOSION_PARTS = {
     "enlarged zombie head": ((0,35,-1), (-20,22,8), (170,230,140), 0.00),
     "heavy square jaw": ((0,35,-1), (-20,22,8), (170,230,140), 0.00),
@@ -103,7 +103,8 @@ EXPLOSION_PARTS = {
 def get_chain(element):
     return list(ELEMENT_CHAIN.get(element["uuid"], []))
 
-def apply_pose(point, chain, pose, element=None):
+def base_transform(point, chain, pose, element=None):
+    """Apply the upright stagger pose before a fragment is released."""
     p = np.array(point, dtype=float)
     if element and element.get("rotation"):
         origin = np.array(element.get("origin", [0,0,0]), dtype=float)
@@ -114,28 +115,139 @@ def apply_pose(point, chain, pose, element=None):
         origin = ORIGINS.get(name, np.zeros(3))
         r = rot_matrix(data.get("r", (0,0,0)))
         p = origin + r @ (p - origin) + np.array(data.get("p", (0,0,0)), dtype=float)
+    return p
 
-    # Release the authored, textured body sections at staggered instants
-    # during the stagger. Each piece tumbles around its own anatomical pivot.
-    if element is not None and "_explode_t" in pose:
-        part = EXPLOSION_PARTS.get(element.get("name", ""))
-        if part:
-            pivot, velocity, spin, release_delay = part
-            elapsed = max(0.0, float(pose["_explode_t"]) - BURST_TIME - release_delay)
-            if elapsed > 0.0:
-                pivot_world = np.array(pivot, dtype=float)
-                for group_name in reversed(chain):
-                    data = pose.get(group_name, {})
-                    origin = ORIGINS.get(group_name, np.zeros(3))
-                    r = rot_matrix(data.get("r", (0,0,0)))
-                    pivot_world = origin + r @ (pivot_world - origin) + np.array(
-                        data.get("p", (0,0,0)), dtype=float)
-                tumble = rot_matrix(np.array(spin, dtype=float) * elapsed)
-                displacement = np.array(velocity, dtype=float) * elapsed
-                # A restrained arc gives the pieces lift without turning this
-                # into a body falling onto the floor.
-                displacement[1] -= 1.8 * elapsed * elapsed
-                p = pivot_world + tumble @ (p - pivot_world) + displacement
+
+# Gravity and contact parameters are in model units (Blockbench pixels).
+GRAVITY = 48.0
+PHYSICS_STEP = 1.0 / (FPS * 4)
+GROUND_RESTITUTION = 0.22
+GROUND_FRICTION = 3.8
+SPIN_DAMPING = 2.7
+
+
+def fragment_state(element, pose_data, t):
+    """Simulate one authored cube fragment from release through bounce and rest."""
+    part = EXPLOSION_PARTS.get(element.get("name", ""))
+    if not part:
+        return None
+    pivot, launch_velocity, spin_velocity, release_delay = part
+    release_time = BURST_TIME + release_delay
+    elapsed = max(0.0, float(t) - release_time)
+    if elapsed <= 0.0:
+        return None
+
+    chain = get_chain(element)
+    pivot_world = base_transform(pivot, chain, pose_data, element)
+    x0, y0, z0 = element["from"]
+    x1, y1, z1 = element["to"]
+    corners = (
+        (x0,y0,z0), (x1,y0,z0), (x0,y1,z0), (x1,y1,z0),
+        (x0,y0,z1), (x1,y0,z1), (x0,y1,z1), (x1,y1,z1)
+    )
+    base_corners = [
+        base_transform(corner, chain, pose_data, element) for corner in corners
+    ]
+    relative_corners = [point - pivot_world for point in base_corners]
+
+    displacement = np.zeros(3, dtype=float)
+    velocity = np.array(launch_velocity, dtype=float)
+    angular_velocity = np.array(spin_velocity, dtype=float)
+    angles = np.zeros(3, dtype=float)
+    landed = False
+    settled = False
+    min_height = float("inf")
+
+    remaining = elapsed
+    while remaining > 1e-9:
+        dt = min(PHYSICS_STEP, remaining)
+        remaining -= dt
+
+        # The explosion supplies only the initial impulse. Gravity accelerates
+        # every detached piece continuously from the instant it is released.
+        displacement += velocity * dt
+        velocity[1] -= GRAVITY * dt
+        angles += angular_velocity * dt
+        rotation = rot_matrix(angles)
+
+        lowest_offset = min(
+            float((rotation @ relative)[1]) for relative in relative_corners
+        )
+        bottom_y = float(pivot_world[1] + displacement[1] + lowest_offset)
+        min_height = min(min_height, bottom_y)
+
+        # Resolve contact against the y=0 floor. Pieces rebound briefly, then
+        # lose horizontal and angular energy until they rest on the ground.
+        if bottom_y < 0.0:
+            displacement[1] -= bottom_y
+            if velocity[1] < 0.0:
+                velocity[1] = -velocity[1] * GROUND_RESTITUTION
+            landed = True
+
+        if landed:
+            damping = math.exp(-GROUND_FRICTION * dt)
+            velocity[0] *= damping
+            velocity[2] *= damping
+            angular_velocity *= math.exp(-SPIN_DAMPING * dt)
+
+            if abs(velocity[1]) < 1.2:
+                velocity[1] = 0.0
+            if abs(velocity[0]) < 0.65:
+                velocity[0] = 0.0
+            if abs(velocity[2]) < 0.65:
+                velocity[2] = 0.0
+            if float(np.linalg.norm(angular_velocity)) < 14.0:
+                angular_velocity[:] = 0.0
+
+            if (
+                velocity[1] == 0.0
+                and velocity[0] == 0.0
+                and velocity[2] == 0.0
+                and not np.any(angular_velocity)
+            ):
+                # Maintain exact floor contact once fully settled.
+                rotation = rot_matrix(angles)
+                lowest_offset = min(
+                    float((rotation @ relative)[1]) for relative in relative_corners
+                )
+                displacement[1] = -float(pivot_world[1] + lowest_offset)
+                settled = True
+                break
+
+    rotation = rot_matrix(angles)
+    bottom_y = float(pivot_world[1] + displacement[1] + min(
+        float((rotation @ relative)[1]) for relative in relative_corners
+    ))
+    return {
+        "pivot": pivot_world,
+        "rotation": rotation,
+        "offset": displacement,
+        "bottom_y": bottom_y,
+        "landed": landed,
+        "settled": settled,
+        "ground_center": (pivot_world + displacement) * np.array([1.0,0.0,1.0]),
+    }
+
+
+def build_fragment_states(pose_data, t):
+    states = {}
+    for element in MODEL["elements"]:
+        state = fragment_state(element, pose_data, t)
+        if state is not None:
+            states[element.get("name", "")] = state
+    return states
+
+
+def apply_pose(point, chain, pose, element=None):
+    p = base_transform(point, chain, pose, element)
+    if element is not None:
+        state = pose.get("_fragment_states", {}).get(element.get("name", ""))
+        if state:
+            p = (
+                state["pivot"]
+                + state["rotation"] @ (p - state["pivot"])
+                + state["offset"]
+            )
     return p
 
 def interp_pose(keys, t):
@@ -398,6 +510,21 @@ def draw_scene(pose_data, scale, center, t=0.0, death=False, particles_seed=1337
     shadow=shadow.filter(ImageFilter.GaussianBlur(11))
     canvas.alpha_composite(shadow)
 
+    # Individual shadows follow each fragment's horizontal position. Their
+    # opacity fades with height, then darkens as the part reaches the floor.
+    fragment_shadow = Image.new("RGBA",(W,H),(0,0,0,0))
+    fsd = ImageDraw.Draw(fragment_shadow)
+    for state in pose_data.get("_fragment_states", {}).values():
+        ground_center = state["ground_center"]
+        (gx,gy),_ = project(ground_center,scale,center)
+        height = max(0.0, float(state["bottom_y"]))
+        opacity = int(76 * math.exp(-height/16.0))
+        radius = max(4.0, min(13.0, scale*1.15))
+        fsd.ellipse((gx-radius,gy-radius*0.32,gx+radius,gy+radius*0.32),
+                    fill=(0,0,0,opacity))
+    fragment_shadow = fragment_shadow.filter(ImageFilter.GaussianBlur(4.0))
+    canvas.alpha_composite(fragment_shadow)
+
     faces=[]
     for e in MODEL["elements"]:
         for verts,n,uv,fdef,depth in transformed_cube_faces(e,pose_data):
@@ -466,7 +593,7 @@ def render_clip(name,duration,keys,death=False):
         t=duration*i/(count-1)
         p=dict(interp_pose(keys,t))
         if death:
-            p["_explode_t"] = t
+            p["_fragment_states"] = build_fragment_states(p,t)
         poses.append(p)
         frame_times.append(t)
     # Find a fixed fit for the entire clip from transformed model corners.
@@ -483,10 +610,6 @@ def render_clip(name,duration,keys,death=False):
     spanx=maxx-minx; spany=maxy-miny
     scale=min((W-104)/max(spanx,1),(H-110)/max(spany,1))
     scale=min(scale,10.5)
-    if death:
-        # The burst needs breathing room, but keep the upright Popper large enough
-        # to read consistently with the attack and hit clips.
-        scale *= 1.18
     center=(W/2-(minx+maxx)*0.5*scale, H*0.55+(miny+maxy)*0.5*scale)
     frames=[]
     for t,p in zip(frame_times,poses):
@@ -545,7 +668,8 @@ def main():
     sheet.save(OUT/"hulk_motion_contact_sheet.png")
     (OUT/"README.txt").write_text(
         "Preview-only Hulk-weighted Popper motion studies. Source model is unchanged.\\n"
-        "Attack is softened; death is a mid-stagger breakup with no ragdoll fall.\\n"
+        "Attack is softened; death is an upright stagger, explosive release, then gravity-driven fragment fall and ground settling.\\n"
+        "The explosion supplies the initial impulse; gravity acts continuously after release.\\n"
         "Original textured model cubes and UV rectangles are preserved in these previews.\\n"
         "These previews are software renders, not native Blockbench/BetterModel playback.\\n",
         encoding="utf-8")
