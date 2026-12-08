@@ -487,7 +487,7 @@ def render_clip(name,duration,keys,death=False):
     frame_times=[]
     for i in range(count):
         t=duration*i/(count-1)
-        p=interp_pose(keys,t)
+        p=dict(interp_pose(keys,t))
         if death:
             p["_explode_t"] = t
         poses.append(p)
