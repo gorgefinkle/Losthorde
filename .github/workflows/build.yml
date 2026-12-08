@@ -20,6 +20,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: DeadStreets_R15
-          path: target/DeadStreets_R13.jar
+          path: target/DeadStreets_R15.jar
           if-no-files-found: error
           retention-days: 14
