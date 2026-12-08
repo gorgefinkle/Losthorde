@@ -218,9 +218,11 @@ CLIPS = [
 # and the backward death fall reads as a horizontal collapse rather than foreshortening.
 CAM = np.array([0.76, 0.13, -0.64], dtype=float)
 CAM /= np.linalg.norm(CAM)
-RIGHT = np.cross(CAM, np.array([0,1,0], dtype=float))
+WORLD_UP = np.array([0,1,0], dtype=float)
+VIEW_DIR = -CAM
+RIGHT = np.cross(VIEW_DIR, WORLD_UP)
 RIGHT /= np.linalg.norm(RIGHT)
-UP = np.cross(RIGHT, CAM)
+UP = np.cross(RIGHT, VIEW_DIR)
 UP /= np.linalg.norm(UP)
 LIGHT = np.array([-0.45, 0.78, -0.45], dtype=float)
 LIGHT /= np.linalg.norm(LIGHT)
