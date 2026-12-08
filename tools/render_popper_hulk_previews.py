@@ -63,8 +63,6 @@ for item in MODEL.get("outliner", []):
 ORIGINS = {g["name"]: np.array(g.get("origin", [0,0,0]), dtype=float) for g in MODEL["groups"]}
 ORIGINS["forearm_r"] = np.array([10, 20.5, -1], dtype=float)
 ORIGINS["forearm_l"] = np.array([-10, 20.5, -1], dtype=float)
-ORIGINS["shin_r"] = np.array([4, 5, 0], dtype=float)
-ORIGINS["shin_l"] = np.array([-4, 5, 0], dtype=float)
 
 # (pivot, launch velocity, angular velocity). Values are preview-space only.
 # Cubes sharing a key stay together as a recognizable anatomical section.
@@ -103,13 +101,7 @@ EXPLOSION_PARTS = {
 }
 
 def get_chain(element):
-    chain = list(ELEMENT_CHAIN.get(element["uuid"], []))
-    name = element.get("name", "")
-    if name in ("right lower leg", "right broad foot"):
-        chain.append("shin_r")
-    elif name in ("left lower leg", "left broad foot"):
-        chain.append("shin_l")
-    return chain
+    return list(ELEMENT_CHAIN.get(element["uuid"], []))
 
 def apply_pose(point, chain, pose, element=None):
     p = np.array(point, dtype=float)
@@ -231,8 +223,6 @@ HIT = [
                  arm_l=(0,0,0), forearm_l=(0,0,0)))
 ]
 
-# A heavy stagger, failed recovery, then a backward crash. Preview-only shin pivots
-# let the knees buckle even though the production model has no knee bones.
 # A stagger with asymmetrical recovery: he lurches, throws one arm wide,
 # catches himself with the other, then bursts apart before he can fall.
 DEATH = [
