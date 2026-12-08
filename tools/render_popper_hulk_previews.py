@@ -178,8 +178,10 @@ def fragment_state(element, pose_data, t):
 
         # Resolve contact against the y=0 floor. Pieces rebound briefly, then
         # lose horizontal and angular energy until they rest on the ground.
+        touching_ground = bottom_y <= 0.02
         if bottom_y < 0.0:
             displacement[1] -= bottom_y
+            touching_ground = True
             if velocity[1] < 0.0:
                 velocity[1] = -velocity[1] * GROUND_RESTITUTION
             landed = True
@@ -190,7 +192,9 @@ def fragment_state(element, pose_data, t):
             velocity[2] *= damping
             angular_velocity *= math.exp(-SPIN_DAMPING * dt)
 
-            if abs(velocity[1]) < 1.2:
+            # Vertical speed may be zeroed only on an actual floor-contact step;
+            # a small upward rebound must still fall under gravity afterward.
+            if touching_ground and abs(velocity[1]) < 1.2:
                 velocity[1] = 0.0
             if abs(velocity[0]) < 0.65:
                 velocity[0] = 0.0
@@ -200,7 +204,8 @@ def fragment_state(element, pose_data, t):
                 angular_velocity[:] = 0.0
 
             if (
-                velocity[1] == 0.0
+                touching_ground
+                and velocity[1] == 0.0
                 and velocity[0] == 0.0
                 and velocity[2] == 0.0
                 and not np.any(angular_velocity)
