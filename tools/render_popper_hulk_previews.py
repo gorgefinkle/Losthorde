@@ -122,80 +122,101 @@ def pose(**kwargs):
             out[name] = {"r": value}
     return out
 
-# Hulk-weighted timing: anticipate, unleash a fast heavy action, then let the mass settle.
+# Hulk-weighted movement: hold the mass in anticipation, drive through a single
+# unmistakable power stroke, then let the body and arms settle with a delay.
 ATTACK = [
     (0.00, pose()),
-    (0.18, pose(pelvis=(0, -5, -2), chest=(-14, -10, -5), head=(7, 0, 3),
-                 arm_r=(-34, 8, -13), forearm_r=(72, 0, 0),
-                 arm_l=(28, -4, -25), forearm_l=(38, 0, 0))),
-    (0.34, pose(pelvis=(-7, 4, 2), chest=(-26, 9, 6), head=(12, 0, -3),
-                 arm_r=(84, -5, 11), forearm_r=(5, 0, 0),
-                 arm_l=(42, 0, -22), forearm_l=(46, 0, 0))),
-    (0.48, pose(pelvis=(-4, 2, 1), chest=(-18, 5, 3), head=(6, 0, -2),
-                 arm_r=(96, -8, 7), forearm_r=(-4, 0, 0),
-                 arm_l=(30, 0, -16), forearm_l=(38, 0, 0))),
-    (0.72, pose(pelvis=(5, -2, -1), chest=(7, -5, -3), head=(-5, 0, 2),
-                 arm_r=(54, -3, 2), forearm_r=(18, 0, 0),
-                 arm_l=(12, 0, -10), forearm_l=(28, 0, 0))),
-    (1.02, pose(pelvis=(0,0,0), chest=(0,0,0), head=(0,0,0),
+    (0.22, pose(pelvis=(0,-16,-3), chest=(-13,-24,-5), neck=(4,0,0), head=(8,0,4),
+                 arm_r=(-48,0,9), forearm_r=(94,0,0),
+                 arm_l=(24,0,-24), forearm_l=(54,0,0))),
+    (0.37, pose(pelvis=(-5,18,2), chest=(-30,34,7), neck=(-5,0,-2), head=(4,0,-4),
+                 arm_r=(82,0,4), forearm_r=(2,0,0),
+                 arm_l=(32,0,-24), forearm_l=(46,0,0))),
+    (0.48, pose(pelvis=(-2,24,1), chest=(-25,42,5), neck=(-2,0,-2), head=(0,0,-3),
+                 arm_r=(102,0,2), forearm_r=(-4,0,0),
+                 arm_l=(26,0,-18), forearm_l=(38,0,0))),
+    (0.68, pose(pelvis=(6,12,-1), chest=(-7,18,0), neck=(0,0,0), head=(-5,0,2),
+                 arm_r=(78,0,1), forearm_r=(12,0,0),
+                 arm_l=(17,0,-12), forearm_l=(30,0,0))),
+    (0.94, pose(pelvis=(4,3,0), chest=(5,7,0), head=(-2,0,0),
+                 arm_r=(38,0,0), forearm_r=(34,0,0),
+                 arm_l=(8,0,-8), forearm_l=(20,0,0))),
+    (1.22, pose(pelvis=(0,0,0), chest=(0,0,0), neck=(0,0,0), head=(0,0,0),
                  arm_r=(0,0,0), forearm_r=(0,0,0),
                  arm_l=(0,0,0), forearm_l=(0,0,0)))
 ]
 
+# A front hit throws one arm up across the body while the opposite arm lags wide.
+# The chest/head recoil first; the heavy torso then overshoots and recovers.
 HIT = [
     (0.00, pose()),
-    (0.12, pose(pelvis=(4,0,0), chest=(29,0,0), neck=(12,0,0), head=(26,0,0),
-                 arm_r=(-10,0,49), forearm_r=(54,0,0),
-                 arm_l=(-10,0,-49), forearm_l=(54,0,0))),
-    (0.26, pose(pelvis=(8,0,0), chest=(35,0,0), neck=(18,0,0), head=(32,0,0),
-                 arm_r=(-18,0,63), forearm_r=(65,0,0),
-                 arm_l=(-18,0,-63), forearm_l=(65,0,0))),
-    (0.48, pose(pelvis=(-3,0,0), chest=(-12,0,0), neck=(-8,0,0), head=(-17,0,0),
-                 arm_r=(7,0,34), forearm_r=(44,0,0),
-                 arm_l=(7,0,-34), forearm_l=(44,0,0))),
-    (0.72, pose(pelvis=(3,0,0), chest=(13,0,0), neck=(6,0,0), head=(10,0,0),
-                 arm_r=(-5,0,24), forearm_r=(30,0,0),
-                 arm_l=(-5,0,-24), forearm_l=(30,0,0))),
-    (1.05, pose(pelvis=(0,0,0), chest=(0,0,0), neck=(0,0,0), head=(0,0,0),
+    (0.10, pose(root={"r":(0,0,0),"p":(0,0,3)},
+                 pelvis=(10,0,0), belly=(8,0,0), chest=(42,0,0),
+                 neck=(18,0,0), head=(34,0,0),
+                 arm_r=(-28,0,112), forearm_r=(94,0,0),
+                 arm_l=(18,0,-52), forearm_l=(40,0,0))),
+    (0.24, pose(root={"r":(0,0,0),"p":(0,0,6)},
+                 pelvis=(16,0,0), belly=(12,0,0), chest=(51,0,0),
+                 neck=(22,0,0), head=(42,0,0),
+                 arm_r=(-40,0,124), forearm_r=(105,0,0),
+                 arm_l=(4,0,-62), forearm_l=(58,0,0))),
+    (0.43, pose(root={"r":(0,0,0),"p":(0,0,3)},
+                 pelvis=(-6,0,0), belly=(-5,0,0), chest=(-17,0,0),
+                 neck=(-10,0,0), head=(-20,0,0),
+                 arm_r=(14,0,70), forearm_r=(68,0,0),
+                 arm_l=(-10,0,-28), forearm_l=(42,0,0))),
+    (0.72, pose(root={"r":(0,0,0),"p":(0,0,1)},
+                 pelvis=(4,0,0), chest=(13,0,0), neck=(7,0,0), head=(12,0,0),
+                 arm_r=(6,0,34), forearm_r=(48,0,0),
+                 arm_l=(2,0,-18), forearm_l=(27,0,0))),
+    (1.08, pose(pelvis=(0,0,0), chest=(0,0,0), neck=(0,0,0), head=(0,0,0),
                  arm_r=(0,0,0), forearm_r=(0,0,0),
                  arm_l=(0,0,0), forearm_l=(0,0,0)))
 ]
 
+# A heavy stagger, failed recovery, then a backward crash. Preview-only shin pivots
+# let the knees buckle even though the production model has no knee bones.
 DEATH = [
     (0.00, pose()),
-    (0.16, pose(pelvis=(5,0,0), chest=(24,0,0), neck=(15,0,0), head=(28,0,0),
-                 arm_r=(-8,0,50), forearm_r=(48,0,0),
-                 arm_l=(-8,0,-50), forearm_l=(48,0,0))),
-    (0.34, pose(pelvis=(12,0,0), chest=(35,0,0), neck=(20,0,0), head=(36,0,0),
-                 arm_r=(-18,0,65), forearm_r=(60,0,0),
-                 arm_l=(-18,0,-65), forearm_l=(60,0,0),
-                 leg_r=(25,0,0), shin_r=(58,0,0),
-                 leg_l=(-14,0,0), shin_l=(26,0,0))),
-    (0.58, pose(root=(48,0,0), pelvis=(8,0,0), chest=(18,0,0), neck=(8,0,0), head=(18,0,0),
-                 arm_r=(-28,0,56), forearm_r=(48,0,0),
-                 arm_l=(-28,0,-56), forearm_l=(48,0,0),
-                 leg_r=(30,0,0), shin_r=(72,0,0),
-                 leg_l=(-20,0,0), shin_l=(42,0,0))),
-    (0.84, pose(root=(83,0,0), pelvis=(0,0,0), chest=(12,0,0), neck=(3,0,0), head=(9,0,0),
-                 arm_r=(-24,0,48), forearm_r=(38,0,0),
-                 arm_l=(-24,0,-48), forearm_l=(38,0,0),
-                 leg_r=(24,0,0), shin_r=(62,0,0),
-                 leg_l=(-16,0,0), shin_l=(36,0,0))),
-    (1.32, pose(root=(86,0,0), pelvis=(0,0,0), chest=(4,0,0), neck=(0,0,0), head=(4,0,0),
-                 arm_r=(-18,0,42), forearm_r=(32,0,0),
-                 arm_l=(-18,0,-42), forearm_l=(32,0,0),
-                 leg_r=(20,0,0), shin_r=(58,0,0),
-                 leg_l=(-12,0,0), shin_l=(32,0,0)))
+    (0.14, pose(root={"r":(0,0,0),"p":(0,0,2)},
+                 pelvis=(12,0,0), belly=(4,0,0), chest=(39,0,0), neck=(15,0,0), head=(30,0,0),
+                 arm_r=(-20,0,108), forearm_r=(88,0,0),
+                 arm_l=(30,0,-38), forearm_l=(48,0,0))),
+    (0.38, pose(root={"r":(0,0,0),"p":(0,-1,5)},
+                 pelvis=(20,0,0), belly=(8,0,0), chest=(48,0,0), neck=(20,0,0), head=(34,0,0),
+                 arm_r=(-34,0,126), forearm_r=(102,0,0),
+                 arm_l=(8,0,-70), forearm_l=(58,0,0),
+                 leg_r=(28,0,8), shin_r=(82,0,0),
+                 leg_l=(-10,0,-5), shin_l=(38,0,0))),
+    (0.66, pose(root={"r":(42,0,0),"p":(0,-1,2)},
+                 pelvis=(15,0,0), belly=(3,0,0), chest=(25,0,0), neck=(10,0,0), head=(20,0,0),
+                 arm_r=(-28,0,92), forearm_r=(82,0,0),
+                 arm_l=(-4,0,-50), forearm_l=(52,0,0),
+                 leg_r=(34,0,5), shin_r=(78,0,0),
+                 leg_l=(-18,0,-5), shin_l=(48,0,0))),
+    (0.98, pose(root={"r":(86,0,0),"p":(0,0,0)},
+                 pelvis=(0,0,0), belly=(0,0,0), chest=(8,0,0), neck=(2,0,0), head=(8,0,0),
+                 arm_r=(-20,0,65), forearm_r=(76,0,0),
+                 arm_l=(-12,0,-34), forearm_l=(56,0,0),
+                 leg_r=(22,0,0), shin_r=(68,0,0),
+                 leg_l=(-14,0,0), shin_l=(38,0,0))),
+    (1.55, pose(root={"r":(88,0,0),"p":(0,0,0)},
+                 pelvis=(0,0,0), belly=(0,0,0), chest=(3,0,0), neck=(0,0,0), head=(4,0,0),
+                 arm_r=(-14,0,54), forearm_r=(68,0,0),
+                 arm_l=(-8,0,-28), forearm_l=(48,0,0),
+                 leg_r=(18,0,0), shin_r=(62,0,0),
+                 leg_l=(-12,0,0), shin_l=(34,0,0)))
 ]
 
 CLIPS = [
-    ("attack_hulk_style", 1.02, ATTACK, False),
-    ("hit_received_hulk_style", 1.05, HIT, False),
-    ("death_explosion_hulk_style", 1.32, DEATH, True)
+    ("attack_hulk_style", 1.22, ATTACK, False),
+    ("hit_received_hulk_style", 1.08, HIT, False),
+    ("death_explosion_hulk_style", 1.55, DEATH, True)
 ]
 
-# Camera basis: three-quarter front angle, exposing enough depth to judge elbow flex direction.
-CAM = np.array([0.31, 0.14, -0.94], dtype=float)
+# Side-biased three-quarter view: the punch travels visibly toward screen-right,
+# and the backward death fall reads as a horizontal collapse rather than foreshortening.
+CAM = np.array([0.76, 0.13, -0.64], dtype=float)
 CAM /= np.linalg.norm(CAM)
 RIGHT = np.cross(CAM, np.array([0,1,0], dtype=float))
 RIGHT /= np.linalg.norm(RIGHT)
@@ -203,12 +224,6 @@ UP = np.cross(RIGHT, CAM)
 UP /= np.linalg.norm(UP)
 LIGHT = np.array([-0.45, 0.78, -0.45], dtype=float)
 LIGHT /= np.linalg.norm(LIGHT)
-
-def project(p, scale, center):
-    x = float(np.dot(p, RIGHT))
-    y = float(np.dot(p, UP))
-    d = float(np.dot(p, CAM))
-    return (center[0] + x*scale, center[1] - y*scale), d
 
 FACES = {
     "north": ([(0,0,0),(0,1,0),(1,1,0),(1,0,0)], np.array([0,0,-1.0])),
@@ -326,37 +341,47 @@ def draw_scene(pose_data, scale, center, t=0.0, death=False, particles_seed=1337
     for _,verts,n,uv,fdef in faces:
         draw_face(canvas,verts,n,uv,fdef,scale,center)
 
-    if death and t >= 0.84:
+    if death and t >= 0.98:
+        elapsed=t-0.98
+        burst_center=apply_pose([0,17,-1],["root","pelvis","belly"],pose_data)
+        # Muted, model-coloured voxel blast with an expanding dust ring; no flashing colours.
         rng=random.Random(particles_seed)
-        elapsed=t-0.84
-        burst_center=apply_pose([0,19,-1],["root"],pose_data)
-        # Stable, restrained voxel debris: no animated colour cycling or oversized flashes.
-        palette=[(91,112,83),(115,128,96),(75,86,78),(137,128,105),(58,73,66),(155,151,127)]
-        for i in range(17):
-            theta=(i/17.0)*math.tau + 0.21
-            speed=5.0 + (i%4)*1.35
-            vx=math.cos(theta)*speed*0.72
-            vz=math.sin(theta)*speed*0.72
-            vy=3.6 + (i%5)*1.25
-            pos=np.array(burst_center)+np.array([vx*elapsed,vy*elapsed-5.5*elapsed*elapsed,vz*elapsed])
-            # Small axis-aligned projected voxel; perspective depth gives a clean debris halo.
-            s=0.42+(i%3)*0.12
-            col=palette[i%len(palette)]
+        palette=[(74,101,68),(103,128,82),(21,126,128),(8,91,96),
+                 (51,44,108),(129,119,91),(62,76,68)]
+        d=ImageDraw.Draw(canvas)
+        for i in range(25):
+            theta=(i/25.0)*math.tau + 0.13
+            lift=0.32 + (i%6)*0.18
+            speed=8.0 + (i%5)*1.7
+            vx=math.cos(theta)*speed*0.78
+            vz=math.sin(theta)*speed*0.78
+            vy=4.5 + lift*8.0
+            pos=np.array(burst_center)+np.array([vx*elapsed,
+                                                  vy*elapsed-7.0*elapsed*elapsed,
+                                                  vz*elapsed])
             screen,_=project(pos,scale,center)
-            r=s*scale*0.62
-            d=ImageDraw.Draw(canvas)
+            size=(0.56+(i%4)*0.16)*scale
+            col=palette[i%len(palette)]
+            r=max(2.0,size*0.58)
             d.rectangle((screen[0]-r,screen[1]-r,screen[0]+r,screen[1]+r),
-                        fill=(*col,245),outline=(20,25,24,210),width=1)
-        # One muted expanding dust ring at the impact; fades instead of flashing.
-        alpha=max(0,int(90*(1.0-min(1.0,elapsed/0.42))))
-        if alpha:
-            screen,_=project(burst_center,scale,center)
-            rad=12+elapsed*95
+                        fill=(*col,248),outline=(14,22,22,225),width=1)
+        screen,_=project(burst_center,scale,center)
+        # Dust ring and low, broad smoke cloud fade out over the final half-second.
+        fade=max(0.0,1.0-elapsed/0.52)
+        if fade>0:
+            rad=14+elapsed*108
             dust=Image.new("RGBA",(W,H),(0,0,0,0))
             dd=ImageDraw.Draw(dust)
-            dd.ellipse((screen[0]-rad,screen[1]-rad*0.42,screen[0]+rad,screen[1]+rad*0.42),
-                       outline=(145,151,134,alpha),width=3)
-            canvas.alpha_composite(dust.filter(ImageFilter.GaussianBlur(1.5)))
+            dd.ellipse((screen[0]-rad,screen[1]-rad*0.37,
+                        screen[0]+rad,screen[1]+rad*0.37),
+                       outline=(151,157,141,int(150*fade)),width=4)
+            for k in range(5):
+                ox=(k-2)*12
+                rr=10+elapsed*28+(k%2)*5
+                dd.ellipse((screen[0]+ox-rr,screen[1]-rr*0.52,
+                            screen[0]+ox+rr,screen[1]+rr*0.52),
+                           fill=(112,124,111,int(34*fade)))
+            canvas.alpha_composite(dust.filter(ImageFilter.GaussianBlur(2.0)))
     return canvas.convert("RGB")
 
 def render_clip(name,duration,keys,death=False):
