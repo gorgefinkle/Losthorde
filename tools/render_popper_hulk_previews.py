@@ -194,13 +194,13 @@ DEATH = [
                  arm_l=(-4,0,-50), forearm_l=(52,0,0),
                  leg_r=(34,0,5), shin_r=(78,0,0),
                  leg_l=(-18,0,-5), shin_l=(48,0,0))),
-    (0.98, pose(root={"r":(86,0,0),"p":(0,0,0)},
+    (0.98, pose(root={"r":(86,0,0),"p":(0,4,0)},
                  pelvis=(0,0,0), belly=(0,0,0), chest=(8,0,0), neck=(2,0,0), head=(8,0,0),
                  arm_r=(-20,0,65), forearm_r=(76,0,0),
                  arm_l=(-12,0,-34), forearm_l=(56,0,0),
                  leg_r=(22,0,0), shin_r=(68,0,0),
                  leg_l=(-14,0,0), shin_l=(38,0,0))),
-    (1.55, pose(root={"r":(88,0,0),"p":(0,0,0)},
+    (1.55, pose(root={"r":(88,0,0),"p":(0,4,0)},
                  pelvis=(0,0,0), belly=(0,0,0), chest=(3,0,0), neck=(0,0,0), head=(4,0,0),
                  arm_r=(-14,0,54), forearm_r=(68,0,0),
                  arm_l=(-8,0,-28), forearm_l=(48,0,0),
@@ -332,11 +332,16 @@ def draw_face(canvas, verts, normal, uv, face_def, scale, center):
 
 def draw_scene(pose_data, scale, center, t=0.0, death=False, particles_seed=1337):
     canvas=background()
-    # Ground shadow anchors the mass and makes the final fall legible.
+    # Ground shadow follows the body from the standing pose to the prone landing.
     shadow=Image.new("RGBA",(W,H),(0,0,0,0))
     sd=ImageDraw.Draw(shadow)
-    sd.ellipse((145,430,315,462),fill=(0,0,0,85))
-    shadow=shadow.filter(ImageFilter.GaussianBlur(13))
+    prone=death and t>=0.90
+    shadow_world=np.array([0,0,18 if prone else 0],dtype=float)
+    (sx,sy),_=project(shadow_world,scale,center)
+    rx=132 if prone else 76
+    ry=16 if prone else 11
+    sd.ellipse((sx-rx,sy-ry,sx+rx,sy+ry),fill=(0,0,0,88))
+    shadow=shadow.filter(ImageFilter.GaussianBlur(11))
     canvas.alpha_composite(shadow)
 
     faces=[]
@@ -350,44 +355,41 @@ def draw_scene(pose_data, scale, center, t=0.0, death=False, particles_seed=1337
     if death and t >= 0.98:
         elapsed=t-0.98
         burst_center=apply_pose([0,17,-1],["root","pelvis","belly"],pose_data)
-        # Muted, model-coloured voxel blast with an expanding dust ring; no flashing colours.
-        rng=random.Random(particles_seed)
+        # A readable, controlled voxel blast in the model's own palette.
         palette=[(74,101,68),(103,128,82),(21,126,128),(8,91,96),
                  (51,44,108),(129,119,91),(62,76,68)]
         d=ImageDraw.Draw(canvas)
-        for i in range(25):
-            theta=(i/25.0)*math.tau + 0.13
-            lift=0.32 + (i%6)*0.18
-            speed=8.0 + (i%5)*1.7
+        for i in range(32):
+            theta=(i/32.0)*math.tau + 0.13
+            speed=12.0 + (i%6)*1.55
             vx=math.cos(theta)*speed*0.78
             vz=math.sin(theta)*speed*0.78
-            vy=4.5 + lift*8.0
+            vy=6.0 + (i%7)*1.55
             pos=np.array(burst_center)+np.array([vx*elapsed,
-                                                  vy*elapsed-7.0*elapsed*elapsed,
+                                                  vy*elapsed-8.0*elapsed*elapsed,
                                                   vz*elapsed])
             screen,_=project(pos,scale,center)
-            size=(0.56+(i%4)*0.16)*scale
+            size=(1.00+(i%4)*0.22)*scale
             col=palette[i%len(palette)]
-            r=max(2.0,size*0.58)
+            r=max(3.0,size*0.56)
             d.rectangle((screen[0]-r,screen[1]-r,screen[0]+r,screen[1]+r),
-                        fill=(*col,248),outline=(14,22,22,225),width=1)
+                        fill=(*col,250),outline=(12,20,20,235),width=1)
         screen,_=project(burst_center,scale,center)
-        # Dust ring and low, broad smoke cloud fade out over the final half-second.
-        fade=max(0.0,1.0-elapsed/0.52)
+        fade=max(0.0,1.0-elapsed/0.58)
         if fade>0:
-            rad=14+elapsed*108
+            rad=20+elapsed*132
             dust=Image.new("RGBA",(W,H),(0,0,0,0))
             dd=ImageDraw.Draw(dust)
-            dd.ellipse((screen[0]-rad,screen[1]-rad*0.37,
-                        screen[0]+rad,screen[1]+rad*0.37),
-                       outline=(151,157,141,int(150*fade)),width=4)
-            for k in range(5):
-                ox=(k-2)*12
-                rr=10+elapsed*28+(k%2)*5
+            dd.ellipse((screen[0]-rad,screen[1]-rad*0.38,
+                        screen[0]+rad,screen[1]+rad*0.38),
+                       outline=(151,157,141,int(185*fade)),width=5)
+            for k in range(7):
+                ox=(k-3)*13
+                rr=12+elapsed*38+(k%2)*6
                 dd.ellipse((screen[0]+ox-rr,screen[1]-rr*0.52,
                             screen[0]+ox+rr,screen[1]+rr*0.52),
-                           fill=(112,124,111,int(34*fade)))
-            canvas.alpha_composite(dust.filter(ImageFilter.GaussianBlur(2.0)))
+                           fill=(112,124,111,int(62*fade)))
+            canvas.alpha_composite(dust.filter(ImageFilter.GaussianBlur(2.3)))
     return canvas.convert("RGB")
 
 def render_clip(name,duration,keys,death=False):
