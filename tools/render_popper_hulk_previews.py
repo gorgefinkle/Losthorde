@@ -398,6 +398,56 @@ def draw_scene(pose_data, scale, center, t=0.0, death=False, particles_seed=1337
             canvas.alpha_composite(dust.filter(ImageFilter.GaussianBlur(2.8)))
     return canvas.convert("RGB")
 
+def strip_duplicate_local_palettes(path):
+    # Pillow may write a redundant local palette on every frame. If each is
+    # byte-identical to the global palette, remove it so all frames share one table.
+    data=bytearray(path.read_bytes())
+    if len(data)<13 or data[:3]!=b"GIF":
+        raise RuntimeError(f"Not a GIF: {path}")
+    screen_packed=data[10]
+    if not (screen_packed & 0x80):
+        raise RuntimeError(f"GIF has no global colour table: {path}")
+    global_size=3*(2**((screen_packed & 0x07)+1))
+    global_palette=bytes(data[13:13+global_size])
+    i=13+global_size
+    local_count=0
+    while i<len(data):
+        marker=data[i]
+        if marker==0x3B:
+            break
+        if marker==0x21:
+            i+=2
+            while i<len(data):
+                n=data[i]; i+=1
+                if n==0:
+                    break
+                i+=n
+            continue
+        if marker!=0x2C:
+            raise RuntimeError(f"Unexpected GIF block 0x{marker:02x} at {i}")
+        if i+10>len(data):
+            raise RuntimeError("Truncated GIF image descriptor")
+        packed_index=i+9
+        packed=data[packed_index]
+        i+=10
+        if packed & 0x80:
+            local_size=3*(2**((packed & 0x07)+1))
+            local_palette=bytes(data[i:i+local_size])
+            if local_palette!=global_palette:
+                raise RuntimeError(f"Frame-local palette differs from global table in {path}")
+            data[packed_index]=packed & 0x7F
+            del data[i:i+local_size]
+            local_count+=1
+        # LZW minimum code size followed by length-prefixed image-data subblocks.
+        i+=1
+        while i<len(data):
+            n=data[i]; i+=1
+            if n==0:
+                break
+            i+=n
+    path.write_bytes(data)
+    print(f"{path.name}: removed {local_count} duplicate local palettes")
+
 def render_clip(name,duration,keys,death=False):
     count=int(round(duration*FPS))+1
     poses=[]
@@ -426,11 +476,25 @@ def render_clip(name,duration,keys,death=False):
     for t,p in zip(frame_times,poses):
         frames.append(draw_scene(p,scale,center,t,death))
     path=OUT/f"{name}.gif"
-    save_args = dict(save_all=True, append_images=frames[1:], duration=int(1000/FPS),
+    # Build one palette from a montage of every frame in this clip, then quantize
+    # every frame against that same palette with dithering disabled.
+    thumb_w,thumb_h=110,130
+    cols=6
+    rows=(len(frames)+cols-1)//cols
+    montage=Image.new("RGB",(cols*thumb_w,rows*thumb_h),(24,28,30))
+    for n,frame in enumerate(frames):
+        thumb=frame.resize((thumb_w,thumb_h),Image.Resampling.LANCZOS)
+        montage.paste(thumb,((n%cols)*thumb_w,(n//cols)*thumb_h))
+    palette_ref=montage.quantize(colors=256,method=Image.Quantize.MEDIANCUT,
+                                 dither=Image.Dither.NONE)
+    pal_frames=[frame.quantize(palette=palette_ref,dither=Image.Dither.NONE)
+                for frame in frames]
+    save_args = dict(save_all=True, append_images=pal_frames[1:], duration=int(1000/FPS),
                      optimize=False, disposal=2)
     if name.startswith("walk"):
         save_args["loop"] = 0
-    frames[0].save(path, **save_args)
+    pal_frames[0].save(path, **save_args)
+    strip_duplicate_local_palettes(path)
     return frames
 
 def main():
