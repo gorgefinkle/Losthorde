@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """Render preview-only Hulk-weighted motion studies from the current Popper bbmodel.
 
-The source .bbmodel is read-only. Preview rig corrections:
+The source .bbmodel is read-only. Preview rig correction:
 - move each forearm pivot to the actual elbow line (Y=20.5)
-- split lower legs into preview-only shin pivots for the fall
-These changes exist only in this renderer and are NOT written back to the model.
+The breakup uses the existing authored model cubes and their original UVs.
 """
 import base64
 import io
@@ -76,33 +75,32 @@ ORIGINS["shin_l"] = np.array([-4, 5, 0], dtype=float)
 BURST_TIME = 0.52
 DEATH_DURATION = 1.55
 EXPLOSION_PARTS = {
-    "enlarged zombie head": ((0,35,-1), (-13,17,7), (95,130,160), 0.00),
-    "heavy square jaw": ((0,35,-1), (-13,17,7), (95,130,160), 0.00),
-    "neck core": ((0,31,-1), (-7,11,1), (120,150,180), 0.025),
-    "upper torso shirt block": ((0,27,0), (0,12,-3), (80,110,90), 0.00),
-    "broad shoulder yoke": ((0,29,0), (0,12,-3), (80,110,90), 0.00),
-    "forward shirt chest panel": ((0,27,-3), (0,12,-3), (80,110,90), 0.00),
-    "front waist band": ((0,13,-3), (0,5,3), (100,140,110), 0.07),
-    "central torso abdomen": ((0,17,0), (0,7,5), (90,120,100), 0.035),
-    "lower forward belly voxel": ((0,14,-5), (0,7,5), (90,120,100), 0.035),
-    "upper forward belly voxel": ((0,19,-5), (0,7,5), (90,120,100), 0.035),
-    "lower hanging belly lip": ((0,10,-4), (0,7,5), (90,120,100), 0.06),
-    "left abdomen side lobe": ((-8,16,0), (-17,11,2), (120,145,170), 0.025),
-    "right abdomen side lobe": ((8,16,0), (17,11,-2), (120,145,170), 0.025),
-    "right upper arm": ((10,27,0), (22,12,-2), (130,150,185), 0.035),
-    "right swollen forearm": ((10,20.5,-1), (28,14,4), (155,180,210), 0.075),
-    "right block hand": ((10,20.5,-1), (28,14,4), (155,180,210), 0.075),
-    "left upper arm": ((-10,27,0), (-22,12,2), (130,150,185), 0.035),
-    "left swollen forearm": ((-10,20.5,-1), (-28,14,-4), (155,180,210), 0.075),
-    "left block hand": ((-10,20.5,-1), (-28,14,-4), (155,180,210), 0.075),
-    "right upper leg": ((4,9,0), (13,5,-1), (110,140,145), 0.09),
-    "right lower leg": ((4,5,0), (18,7,-3), (140,165,190), 0.13),
-    "right broad foot": ((4,2,0), (22,5,-5), (155,180,210), 0.17),
-    "left upper leg": ((-4,9,0), (-13,5,1), (110,140,145), 0.09),
-    "left lower leg": ((-4,5,0), (-18,7,3), (140,165,190), 0.13),
-    "left broad foot": ((-4,2,0), (-22,5,5), (155,180,210), 0.17),
-}
-def get_chain(element):
+    "enlarged zombie head": ((0,35,-1), (-20,22,8), (170,230,140), 0.00),
+    "heavy square jaw": ((0,35,-1), (-20,22,8), (170,230,140), 0.00),
+    "neck core": ((0,31,-1), (12,16,-5), (250,130,200), 0.015),
+    "upper torso shirt block": ((0,27,0), (0,20,-4), (70,180,120), 0.00),
+    "broad shoulder yoke": ((0,29,0), (-8,21,2), (230,90,180), 0.00),
+    "forward shirt chest panel": ((0,27,-3), (8,18,-10), (110,240,80), 0.015),
+    "front waist band": ((0,13,-3), (0,7,12), (260,160,250), 0.04),
+    "central torso abdomen": ((0,17,0), (0,12,1), (190,100,260), 0.015),
+    "lower forward belly voxel": ((0,14,-5), (14,12,9), (100,260,150), 0.03),
+    "upper forward belly voxel": ((0,19,-5), (-12,17,-7), (280,120,210), 0.025),
+    "lower hanging belly lip": ((0,10,-4), (6,8,13), (120,300,250), 0.055),
+    "left abdomen side lobe": ((-8,16,0), (-22,12,3), (200,160,90), 0.02),
+    "right abdomen side lobe": ((8,16,0), (19,14,-5), (100,250,220), 0.02),
+    "right upper arm": ((10,27,0), (25,14,-2), (230,100,170), 0.015),
+    "right swollen forearm": ((10,20.5,-1), (36,19,5), (80,290,240), 0.055),
+    "right block hand": ((10,20.5,-1), (39,20,10), (260,180,330), 0.075),
+    "left upper arm": ((-10,27,0), (-27,12,4), (120,260,190), 0.015),
+    "left swollen forearm": ((-10,20.5,-1), (-35,17,-8), (300,120,280), 0.055),
+    "left block hand": ((-10,20.5,-1), (-39,19,-13), (160,330,110), 0.075),
+    "right upper leg": ((4,9,0), (16,7,-2), (180,100,270), 0.08),
+    "right lower leg": ((4,5,0), (24,10,-5), (300,220,130), 0.12),
+    "right broad foot": ((4,2,0), (29,6,-11), (120,300,280), 0.16),
+    "left upper leg": ((-4,9,0), (-17,6,3), (280,120,170), 0.08),
+    "left lower leg": ((-4,5,0), (-23,9,7), (130,280,310), 0.12),
+    "left broad foot": ((-4,2,0), (-30,5,13), (310,170,230), 0.16),
+}def get_chain(element):
     chain = list(ELEMENT_CHAIN.get(element["uuid"], []))
     name = element.get("name", "")
     if name in ("right lower leg", "right broad foot"):
@@ -142,7 +140,7 @@ def apply_pose(point, chain, pose, element=None):
                 displacement = np.array(velocity, dtype=float) * elapsed
                 # A restrained arc gives the pieces lift without turning this
                 # into a body falling onto the floor.
-                displacement[1] -= 5.0 * elapsed * elapsed
+                displacement[1] -= 1.8 * elapsed * elapsed
                 p = pivot_world + tumble @ (p - pivot_world) + displacement
     return p
 
@@ -233,36 +231,40 @@ HIT = [
 
 # A heavy stagger, failed recovery, then a backward crash. Preview-only shin pivots
 # let the knees buckle even though the production model has no knee bones.
+# A stagger with asymmetrical recovery: he lurches, throws one arm wide,
+# catches himself with the other, then bursts apart before he can fall.
 DEATH = [
-    # A hit interrupts his gait. He lurches, catches himself, and begins to
-    # spread his arms before the body bursts apart while still upright.
     (0.00, pose()),
     (0.12, pose(root={"r":(0,0,0),"p":(0,0,1)},
-                 pelvis=(5,0,0), belly=(5,0,0), chest=(16,0,-5),
-                 neck=(7,0,0), head=(13,0,0),
-                 arm_r=(-16,0,34), forearm_r=(42,0,0),
-                 arm_l=(10,0,-25), forearm_l=(32,0,0))),
+                 pelvis=(5,0,-4), belly=(4,0,-3), chest=(-10,0,8),
+                 neck=(-4,0,0), head=(8,0,-5),
+                 arm_r=(-18,0,38), forearm_r=(48,0,0),
+                 arm_l=(9,0,-22), forearm_l=(34,0,0))),
     (0.30, pose(root={"r":(0,0,0),"p":(0,0,2)},
-                 pelvis=(10,0,0), belly=(8,0,0), chest=(27,0,12),
-                 neck=(12,0,0), head=(23,0,0),
-                 arm_r=(-30,0,64), forearm_r=(62,0,0),
-                 arm_l=(17,0,-52), forearm_l=(50,0,0),
-                 leg_r=(5,0,3), leg_l=(-4,0,-3))),
+                 pelvis=(9,0,4), belly=(7,0,3), chest=(-17,0,-9),
+                 neck=(8,0,3), head=(-10,0,5),
+                 arm_r=(-31,0,68), forearm_r=(66,0,0),
+                 arm_l=(18,0,-44), forearm_l=(53,0,0),
+                 leg_r=(7,0,4), leg_l=(-5,0,-3))),
     (0.48, pose(root={"r":(0,0,0),"p":(0,0,2)},
-                 pelvis=(12,0,0), belly=(9,0,0), chest=(34,0,22),
-                 neck=(15,0,0), head=(29,0,0),
-                 arm_r=(-38,0,82), forearm_r=(70,0,0),
-                 arm_l=(22,0,-68), forearm_l=(58,0,0),
-                 leg_r=(6,0,4), leg_l=(-5,0,-4))),
+                 pelvis=(10,0,1), belly=(8,0,1), chest=(-18,0,14),
+                 neck=(11,0,0), head=(17,0,-3),
+                 arm_r=(-38,0,80), forearm_r=(72,0,0),
+                 arm_l=(14,0,-60), forearm_l=(60,0,0),
+                 leg_r=(8,0,5), leg_l=(-6,0,-4))),
     (0.70, pose(root={"r":(0,0,0),"p":(0,0,2)},
-                 pelvis=(12,0,0), belly=(9,0,0), chest=(34,0,22),
-                 neck=(15,0,0), head=(29,0,0),
-                 arm_r=(-38,0,82), forearm_r=(70,0,0),
-                 arm_l=(22,0,-68), forearm_l=(58,0,0),
-                 leg_r=(6,0,4), leg_l=(-5,0,-4))),
-    (DEATH_DURATION, pose())
-]
-CLIPS = [
+                 pelvis=(10,0,1), belly=(8,0,1), chest=(-18,0,14),
+                 neck=(11,0,0), head=(17,0,-3),
+                 arm_r=(-38,0,80), forearm_r=(72,0,0),
+                 arm_l=(14,0,-60), forearm_l=(60,0,0),
+                 leg_r=(8,0,5), leg_l=(-6,0,-4))),
+    (DEATH_DURATION, pose(root={"r":(0,0,0),"p":(0,0,2)},
+                 pelvis=(10,0,1), belly=(8,0,1), chest=(-18,0,14),
+                 neck=(11,0,0), head=(17,0,-3),
+                 arm_r=(-38,0,80), forearm_r=(72,0,0),
+                 arm_l=(14,0,-60), forearm_l=(60,0,0),
+                 leg_r=(8,0,5), leg_l=(-6,0,-4)))
+]CLIPS = [
     ("attack_hulk_style", 1.22, ATTACK, False),
     ("hit_received_hulk_style", 1.08, HIT, False),
     ("death_explosion_hulk_style", DEATH_DURATION, DEATH, True)
