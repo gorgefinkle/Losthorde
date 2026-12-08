@@ -225,6 +225,12 @@ UP /= np.linalg.norm(UP)
 LIGHT = np.array([-0.45, 0.78, -0.45], dtype=float)
 LIGHT /= np.linalg.norm(LIGHT)
 
+def project(p, scale, center):
+    x = float(np.dot(p, RIGHT))
+    y = float(np.dot(p, UP))
+    d = float(np.dot(p, CAM))
+    return (center[0] + x*scale, center[1] - y*scale), d
+
 FACES = {
     "north": ([(0,0,0),(0,1,0),(1,1,0),(1,0,0)], np.array([0,0,-1.0])),
     "south": ([(1,0,1),(1,1,1),(0,1,1),(0,0,1)], np.array([0,0,1.0])),
