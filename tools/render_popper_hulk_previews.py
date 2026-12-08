@@ -483,6 +483,10 @@ def render_clip(name,duration,keys,death=False):
     spanx=maxx-minx; spany=maxy-miny
     scale=min((W-104)/max(spanx,1),(H-110)/max(spany,1))
     scale=min(scale,10.5)
+    if death:
+        # The burst needs breathing room, but keep the upright Popper large enough
+        # to read consistently with the attack and hit clips.
+        scale *= 1.18
     center=(W/2-(minx+maxx)*0.5*scale, H*0.55+(miny+maxy)*0.5*scale)
     frames=[]
     for t,p in zip(frame_times,poses):
