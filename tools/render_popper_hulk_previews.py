@@ -233,11 +233,14 @@ def project(p, scale, center):
     d = float(np.dot(p, CAM))
     return (center[0] + x*scale, center[1] - y*scale), d
 
+# Every face polygon is ordered [top-left, bottom-left, bottom-right, top-right]
+# as seen from outside. face_transform maps these four vertices to the stored
+# UV rectangle in its original order, including intentionally reversed U/V.
 FACES = {
-    "north": ([(0,0,0),(0,1,0),(1,1,0),(1,0,0)], np.array([0,0,-1.0])),
-    "south": ([(1,0,1),(1,1,1),(0,1,1),(0,0,1)], np.array([0,0,1.0])),
-    "east":  ([(1,0,0),(1,1,0),(1,1,1),(1,0,1)], np.array([1.0,0,0])),
-    "west":  ([(0,0,1),(0,1,1),(0,1,0),(0,0,0)], np.array([-1.0,0,0])),
+    "north": ([(1,1,0),(1,0,0),(0,0,0),(0,1,0)], np.array([0,0,-1.0])),
+    "south": ([(0,1,1),(0,0,1),(1,0,1),(1,1,1)], np.array([0,0,1.0])),
+    "east":  ([(1,1,1),(1,0,1),(1,0,0),(1,1,0)], np.array([1.0,0,0])),
+    "west":  ([(0,1,0),(0,0,0),(0,0,1),(0,1,1)], np.array([-1.0,0,0])),
     "up":    ([(0,1,0),(0,1,1),(1,1,1),(1,1,0)], np.array([0,1.0,0])),
     "down":  ([(0,0,1),(0,0,0),(1,0,0),(1,0,1)], np.array([0,-1.0,0]))
 }
@@ -253,7 +256,7 @@ def background():
     return im.convert("RGBA")
 
 def face_transform(poly, uv, dest_size):
-    # Affine inverse map: screen-space parallelogram -> original texture UV rectangle.
+    # Affine inverse map: polygon vertices are [TL, BL, BR, TR], matching Blockbench's UV rectangle.
     p0 = np.array(poly[0], dtype=float)
     axis_v = np.array(poly[1], dtype=float) - p0
     axis_u = np.array(poly[3], dtype=float) - p0
