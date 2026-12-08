@@ -100,7 +100,9 @@ EXPLOSION_PARTS = {
     "left upper leg": ((-4,9,0), (-17,6,3), (280,120,170), 0.08),
     "left lower leg": ((-4,5,0), (-23,9,7), (130,280,310), 0.12),
     "left broad foot": ((-4,2,0), (-30,5,13), (310,170,230), 0.16),
-}def get_chain(element):
+}
+
+def get_chain(element):
     chain = list(ELEMENT_CHAIN.get(element["uuid"], []))
     name = element.get("name", "")
     if name in ("right lower leg", "right broad foot"):
@@ -264,7 +266,9 @@ DEATH = [
                  arm_r=(-38,0,80), forearm_r=(72,0,0),
                  arm_l=(14,0,-60), forearm_l=(60,0,0),
                  leg_r=(8,0,5), leg_l=(-6,0,-4)))
-]CLIPS = [
+]
+
+CLIPS = [
     ("attack_hulk_style", 1.22, ATTACK, False),
     ("hit_received_hulk_style", 1.08, HIT, False),
     ("death_explosion_hulk_style", DEATH_DURATION, DEATH, True)
