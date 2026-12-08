@@ -71,7 +71,7 @@ ORIGINS["forearm_l"] = np.array([-10, 20.5, -1], dtype=float)
 # The release is compact and mid-air: enough separation to read, without a long
 # ragdoll/debris phase or giant arena-wide scatter.
 BURST_TIME = 0.52
-DEATH_DURATION = 2.85
+DEATH_DURATION = 3.70
 EXPLOSION_PARTS = {
     "enlarged zombie head": ((0,35,-1), (-20,22,8), (170,230,140), 0.00),
     "heavy square jaw": ((0,35,-1), (-20,22,8), (170,230,140), 0.00),
