@@ -114,8 +114,11 @@ final class PlayerZombieManager implements Listener {
         Bukkit.getPluginManager().registerEvents(this, plugin);
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             installModelAssets();
-            loadRenderers();
-            refreshLoadedEntities();
+            // BetterModel reload may finish its model scan after the command returns.
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                loadRenderers();
+                refreshLoadedEntities();
+            }, 20L);
         }, 20L);
     }
 
@@ -157,9 +160,11 @@ final class PlayerZombieManager implements Listener {
                 return new ProfileSnapshot(id, name, null, null, false, "");
             ModelProfile profile = ModelProfile.of(BukkitAdapter.adapt(player));
             ModelProfileSkin skin = profile.skin();
+            String profileName = profile.info().name();
+            if (profileName == null || profileName.isBlank()) profileName = name;
             return new ProfileSnapshot(
                     profile.info().id(),
-                    profile.info().name(),
+                    profileName,
                     skin.skin() == null ? null : skin.skin().toString(),
                     skin.cape() == null ? null : skin.cape().toString(),
                     skin.slim(),
@@ -208,6 +213,7 @@ final class PlayerZombieManager implements Listener {
             at.getWorld().spawn(at, Zombie.class, zombie -> {
                 plugin.markWalker(zombie, false);
                 plugin.budget().tag(zombie);
+                admitted[0] = true;
                 persistIdentity(zombie, profile, variant);
                 zombie.setCanPickupItems(false);
                 zombie.setCustomName(ChatColor.DARK_RED + profile.name() + ChatColor.GRAY + " (Infected)");
@@ -228,7 +234,6 @@ final class PlayerZombieManager implements Listener {
                     configureAttributes(zombie, variant, true);
                     attach(zombie);
                 }
-                admitted[0] = true;
             });
             if (!admitted[0]) plugin.budget().rollback();
         } catch (RuntimeException | LinkageError error) {
