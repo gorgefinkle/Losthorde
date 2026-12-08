@@ -14,7 +14,7 @@ import random
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageChops
 
 ROOT = Path(__file__).resolve().parents[1]
 MODEL_PATH = ROOT / "deadstreets_popper (1).bbmodel"
@@ -304,7 +304,8 @@ def draw_face(canvas, verts, normal, uv, face_def, scale, center):
     a=tile.getchannel("A")
     tile=ImageEnhance.Brightness(tile.convert("RGB")).enhance(brightness).convert("RGBA")
     tile.putalpha(a)
-    canvas.alpha_composite(tile,(minx,miny),mask)
+    tile.putalpha(ImageChops.multiply(tile.getchannel("A"), mask))
+    canvas.alpha_composite(tile,(minx,miny))
     dr=ImageDraw.Draw(canvas)
     dr.line([(int(p[0]),int(p[1])) for p in pts+[pts[0]]],fill=(20,27,29,100),width=1)
 
@@ -386,8 +387,11 @@ def render_clip(name,duration,keys,death=False):
     for t,p in zip(frame_times,poses):
         frames.append(draw_scene(p,scale,center,t,death))
     path=OUT/f"{name}.gif"
-    frames[0].save(path,save_all=True,append_images=frames[1:],duration=int(1000/FPS),
-                   loop=0 if name.startswith("walk") else 1,optimize=False,disposal=2)
+    save_args = dict(save_all=True, append_images=frames[1:], duration=int(1000/FPS),
+                     optimize=False, disposal=2)
+    if name.startswith("walk"):
+        save_args["loop"] = 0
+    frames[0].save(path, **save_args)
     return frames
 
 def main():
