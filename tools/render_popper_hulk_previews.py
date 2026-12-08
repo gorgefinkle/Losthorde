@@ -70,31 +70,31 @@ ORIGINS["shin_l"] = np.array([-4, 5, 0], dtype=float)
 # (pivot, launch velocity, angular velocity). Values are preview-space only.
 # Cubes sharing a key stay together as a recognizable anatomical section.
 EXPLOSION_PARTS = {
-    "enlarged zombie head": ((0,35,-1), (4,17,1), (240,180,360)),
-    "heavy square jaw": ((0,35,-1), (4,17,1), (240,180,360)),
-    "neck core": ((0,31,-1), (2,11,0), (300,220,260)),
-    "upper torso shirt block": ((0,27,0), (0,9,-1), (170,240,220)),
-    "broad shoulder yoke": ((0,29,0), (0,9,-1), (170,240,220)),
-    "forward shirt chest panel": ((0,27,-3), (0,9,-1), (170,240,220)),
-    "front waist band": ((0,13,-3), (0,3,1), (180,260,180)),
-    "central torso abdomen": ((0,17,0), (0,5,2), (180,220,160)),
-    "lower forward belly voxel": ((0,14,-5), (0,5,2), (180,220,160)),
-    "upper forward belly voxel": ((0,19,-5), (0,5,2), (180,220,160)),
-    "lower hanging belly lip": ((0,10,-4), (0,5,2), (180,220,160)),
-    "left abdomen side lobe": ((-8,16,0), (-6,8,0), (220,180,260)),
-    "right abdomen side lobe": ((8,16,0), (6,8,0), (220,180,260)),
-    "right upper arm": ((10,27,0), (16,10,-1), (260,220,360)),
-    "right swollen forearm": ((10,20.5,-1), (22,12,1), (320,240,420)),
-    "right block hand": ((10,20.5,-1), (22,12,1), (320,240,420)),
-    "left upper arm": ((-10,27,0), (-16,9,1), (260,220,360)),
-    "left swollen forearm": ((-10,20.5,-1), (-22,12,-1), (320,240,420)),
-    "left block hand": ((-10,20.5,-1), (-22,12,-1), (320,240,420)),
-    "right upper leg": ((4,9,0), (10,5,-1), (300,220,280)),
-    "right lower leg": ((4,5,0), (16,10,-2), (360,260,420)),
-    "right broad foot": ((4,2,0), (22,5,-3), (320,300,460)),
-    "left upper leg": ((-4,9,0), (-10,5,1), (300,220,280)),
-    "left lower leg": ((-4,5,0), (-16,10,2), (360,260,420)),
-    "left broad foot": ((-4,2,0), (-22,5,3), (320,300,460)),
+    "enlarged zombie head": ((0,35,-1), (-28,25,8), (300,260,420)),
+    "heavy square jaw": ((0,35,-1), (-28,25,8), (300,260,420)),
+    "neck core": ((0,31,-1), (-15,18,0), (340,260,320)),
+    "upper torso shirt block": ((0,27,0), (0,24,-4), (220,300,280)),
+    "broad shoulder yoke": ((0,29,0), (0,24,-4), (220,300,280)),
+    "forward shirt chest panel": ((0,27,-3), (0,24,-4), (220,300,280)),
+    "front waist band": ((0,13,-3), (0,4,5), (240,340,260)),
+    "central torso abdomen": ((0,17,0), (0,11,8), (240,300,220)),
+    "lower forward belly voxel": ((0,14,-5), (0,11,8), (240,300,220)),
+    "upper forward belly voxel": ((0,19,-5), (0,11,8), (240,300,220)),
+    "lower hanging belly lip": ((0,10,-4), (0,11,8), (240,300,220)),
+    "left abdomen side lobe": ((-8,16,0), (-36,20,4), (300,260,360)),
+    "right abdomen side lobe": ((8,16,0), (36,20,-4), (300,260,360)),
+    "right upper arm": ((10,27,0), (45,23,-4), (320,280,420)),
+    "right swollen forearm": ((10,20.5,-1), (58,29,8), (380,300,500)),
+    "right block hand": ((10,20.5,-1), (58,29,8), (380,300,500)),
+    "left upper arm": ((-10,27,0), (-45,22,4), (320,280,420)),
+    "left swollen forearm": ((-10,20.5,-1), (-58,28,-8), (380,300,500)),
+    "left block hand": ((-10,20.5,-1), (-58,28,-8), (380,300,500)),
+    "right upper leg": ((4,9,0), (28,16,-3), (360,260,360)),
+    "right lower leg": ((4,5,0), (40,22,-5), (420,320,500)),
+    "right broad foot": ((4,2,0), (52,15,-8), (380,360,540)),
+    "left upper leg": ((-4,9,0), (-28,16,3), (360,260,360)),
+    "left lower leg": ((-4,5,0), (-40,22,5), (420,320,500)),
+    "left broad foot": ((-4,2,0), (-52,15,8), (380,360,540)),
 }
 
 def get_chain(element):
@@ -551,7 +551,11 @@ def main():
     sheet=Image.new("RGB",(4*(W//2),3*(H//2)+60),(24,30,32))
     sd=ImageDraw.Draw(sheet)
     for row,(name,frames) in enumerate(rendered):
-        idxs=[0, int(len(frames)*0.28), int(len(frames)*0.52), len(frames)-1]
+        if name.startswith("death"):
+            idxs=[0, int((0.98/1.55)*(len(frames)-1)),
+                  int((1.28/1.55)*(len(frames)-1)), len(frames)-1]
+        else:
+            idxs=[0, int(len(frames)*0.28), int(len(frames)*0.52), len(frames)-1]
         for col,idx in enumerate(idxs):
             im=frames[idx].resize((W//2,H//2),Image.Resampling.LANCZOS)
             sheet.paste(im,(col*(W//2),60+row*(H//2)))
