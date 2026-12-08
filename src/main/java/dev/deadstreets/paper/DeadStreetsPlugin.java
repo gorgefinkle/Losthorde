@@ -59,10 +59,13 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
     private InfectionManager infection;
     private CrawlerLootManager crawlerLoot;
     private PoppersManager poppers;
+    private PlayerZombieManager playerZombies;
     private final ObservationGuard observation = new ObservationGuard();
     private final Map<UUID,Integer> observerTickByWorld = new HashMap<>();
     ObservationGuard observation() { return observation; }
     WalkerBudget budget() { return walkerBudget; }
+    PlayerZombieManager playerZombies() { return playerZombies; }
+    PoppersManager poppers() { return poppers; }
     boolean isManagedWalker(Zombie z) {return z.getPersistentDataContainer().has(walkerTag, PersistentDataType.BYTE);}
     void recordObservers(World w,long now) {
         int tick = Bukkit.getCurrentTick();
@@ -98,18 +101,21 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
         infection.start();
         crawlerLoot = new CrawlerLootManager(this);
         poppers = new PoppersManager(this);
+        playerZombies = new PlayerZombieManager(this);
+        playerZombies.start();
         Objects.requireNonNull(getCommand("deadstreets"), "deadstreets command").setExecutor(this);
         spawners.start();
         refreshLoadedZombies();
         population.start();
         hordes.start();
-        getLogger().info("R12: independent player bite infection and crawler death loot enabled; R06 horde arrival, observation and durable quotas retained.");
+        getLogger().info("R13: player-skin reanimation, bite infection, crawler death loot, Poppers, and persistent hordes enabled.");
     }
     @Override public void onDisable() {
         if (spawners != null) spawners.stop();
         if (population != null) population.stop();
         if (hordes != null) hordes.stop();
         if (infection != null) infection.stop();
+        if (playerZombies != null) playerZombies.shutdown();
         if (crawlerLoot != null) crawlerLoot.stop();
         if (walkerBudget != null) walkerBudget.stop();
         if (poppers != null) poppers.shutdown();
@@ -170,12 +176,14 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
             }
         }
         if (poppers != null) poppers.onChunkLoad(chunk);
+        if (playerZombies != null) playerZombies.onChunkLoad(chunk);
     }
     void refreshLoadedZombies() {
         for (var world : Bukkit.getWorlds()) for (var chunk : world.getLoadedChunks()) refreshExistingZombies(chunk);
     }
     @EventHandler public void onEntitiesLoad(EntitiesLoadEvent event) {
         if (poppers != null) poppers.onChunkLoad(event.getChunk());
+        if (playerZombies != null) playerZombies.onChunkLoad(event.getChunk());
         population.onEntitiesLoad(event.getChunk());
         hordes.onEntitiesLoad(event.getChunk());
         // Entity chunks can finish loading after the block-chunk event. Still require
@@ -190,6 +198,7 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
             // with its guaranteed single crawler offspring.
             walkerBudget.onDeath(zombie);
             if (poppers != null) poppers.onDeath(zombie);
+            if (playerZombies != null) playerZombies.onZombieDeath(zombie);
         }
     }
     @EventHandler public void onQuit(PlayerQuitEvent event) { hordes.forgetPlayer(event.getPlayer().getUniqueId());observation.forget(event.getPlayer().getUniqueId()); }
@@ -231,7 +240,7 @@ public final class DeadStreetsPlugin extends JavaPlugin implements Listener, Com
     @Override public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (args.length == 0 || args[0].equalsIgnoreCase("status")) {
             sender.sendMessage(ChatColor.GRAY + "Dead Streets R12 | infection=" + (getConfig().getBoolean("infection.enabled",true) ? "enabled" : "disabled") + " | managed spawners: " + spawners.size()
-                + " | quota="+walkerBudget.reserved()+"/"+walkerBudget.maximum()+" denied="+walkerBudget.denied()+" | " + hordes.status() + " | Metropolis: " + (population.enabled()?population.status():"activation disabled"));
+                + " | quota="+walkerBudget.reserved()+"/"+walkerBudget.maximum()+" denied="+walkerBudget.denied()+" | " + hordes.status() + " | player-zombies=" + (getConfig().getBoolean("player-zombies.enabled",true) ? "enabled" : "disabled") + " | Metropolis: " + (population.enabled()?population.status():"activation disabled"));
             return true;
         }
         if (args.length >= 2 && args[0].equalsIgnoreCase("horde")) {

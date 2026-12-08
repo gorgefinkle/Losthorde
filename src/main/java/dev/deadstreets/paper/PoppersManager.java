@@ -64,6 +64,18 @@ final class PoppersManager {
         configurePopper(zombie, true);
     }
 
+    /** Marks a reanimated player as a Popper while keeping its player-skin model. */
+    void markPlayerPopper(Zombie zombie) {
+        markPopper(zombie);
+    }
+
+    /** Restores the Popper behavior of a persisted player-Popper after a chunk reload. */
+    void restorePlayerPopper(Zombie zombie) {
+        if (zombie == null || !isPopper(zombie)) return;
+        zombie.addScoreboardTag("deadstreets:popper");
+        configurePopper(zombie, false);
+    }
+
     /** Reattaches models and restores attributes for persistent Poppers after chunk loads. */
     void onChunkLoad(Chunk chunk) {
         if (chunk == null || !chunk.isEntitiesLoaded()) return;
@@ -86,7 +98,11 @@ final class PoppersManager {
         var maxHealth = zombie.getAttribute(Attribute.MAX_HEALTH);
         if (fillHealth && maxHealth != null) zombie.setHealth(maxHealth.getValue());
         zombie.setCanPickupItems(false);
-        if (modelBridge != null) modelBridge.attach(zombie);
+        if (plugin.playerZombies() != null && plugin.playerZombies().isPlayerZombie(zombie)) {
+            plugin.playerZombies().attach(zombie);
+        } else if (modelBridge != null) {
+            modelBridge.attach(zombie);
+        }
     }
 
     private static void setAttribute(Zombie zombie, Attribute attribute, double value) {
@@ -114,10 +130,14 @@ final class PoppersManager {
         if (!isPopper(zombie)) return;
         Location origin = zombie.getLocation().clone();
         removeLegacyBelly(zombie);
-        if (modelBridge != null) modelBridge.detach(zombie);
+        boolean playerPopper = plugin.playerZombies() != null
+                && plugin.playerZombies().isPlayerZombie(zombie);
+        if (playerPopper) plugin.playerZombies().detach(zombie);
+        else if (modelBridge != null) modelBridge.detach(zombie);
 
         Runnable detonate = () -> detonateAndSpawn(origin);
-        if (modelBridge != null && modelBridge.playDeathAnimation(origin, detonate)) return;
+        if (playerPopper && plugin.playerZombies().playPopperDeathAnimation(zombie, origin, detonate)) return;
+        if (!playerPopper && modelBridge != null && modelBridge.playDeathAnimation(origin, detonate)) return;
         detonate.run();
     }
 

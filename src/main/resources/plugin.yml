@@ -1,9 +1,9 @@
 name: DeadStreets
-version: R12
+version: R13
 main: dev.deadstreets.paper.DeadStreetsPlugin
 api-version: '26.2'
 author: Dead Streets Project
-description: Player bite infection, crawler death loot, Poppers, walkers, hordes and Metropolis population flags
+description: Player-skin reanimation, bite infection, crawler death loot, Poppers, walkers, hordes and Metropolis population flags
 load: POSTWORLD
 softdepend: [Metropolis, BetterModel]
 commands:

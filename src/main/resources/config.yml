@@ -1,4 +1,4 @@
-# Dead Streets R12: independent player bite infection, crawler death loot, managed walkers and experimental hordes.
+# Dead Streets R13: player-skin reanimation, player bite infection, crawler death loot, managed walkers and experimental hordes.
 
 infection:
   enabled: true
@@ -21,6 +21,14 @@ crawler-loot:
   common-chance-percent: 55.0
   medical-chance-percent: 6.0
   rare-chance-percent: 1.0
+
+# A player killed by a zombie is reanimated as a persistent player-skinned zombie.
+# These are independent subtype chances; the remaining probability is a normal player zombie.
+player-zombies:
+  enabled: true
+  crawler-chance-percent: 8.0
+  hulk-chance-percent: 6.0
+  popper-chance-percent: 6.0
 
 poppers:
   enabled: true
