@@ -23,7 +23,7 @@ public final class PlayerZombieRules {
     }
 
     public record Chances(double crawler, double hulk, double popper) {
-        public static final Chances DEFAULT = new Chances(8.0, 6.0, 6.0);
+        public static final Chances DEFAULT = new Chances(15.0, 5.0, 5.0);
         public Chances {
             validate(crawler, "crawler");
             validate(hulk, "hulk");

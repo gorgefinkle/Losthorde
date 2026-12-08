@@ -1,4 +1,4 @@
-# Dead Streets R13
+# Dead Streets R14
 
 Paper 26.2 / Java 25 zombie gameplay, player-skin reanimation, player bite infection, crawler death loot, and optional Metropolis population integration.
 
@@ -18,7 +18,7 @@ Paper 26.2 / Java 25 zombie gameplay, player-skin reanimation, player bite infec
 
 - When a player in Survival or Adventure is actually killed by a Zombie (including zombie-family variants), Dead Streets creates a persistent zombie at the death location. A prior bite alone is not enough: deaths caused by falls, explosions, or other sources do not reanimate the player.
 - The reanimated mob uses a snapshot of the victim's BetterModel skin profile, including the slim/classic model selection. The snapshot is stored on the mob so its appearance survives chunk unloads and server restarts. The native Zombie remains authoritative for AI, target acquisition, damage, health, and hitboxes; BetterModel supplies only the player-shaped skin rendering.
-- By default, 80% are ordinary player zombies, 8% Crawlers, 6% Hulks, and 6% Poppers. The subtype chances are configurable under `player-zombies.*-chance-percent`; the remainder becomes an ordinary player zombie.
+- By default, 75% are ordinary player zombies, 15% Crawlers, 5% Hulks, and 5% Poppers. Crawler is intentionally the most likely special variant. The subtype chances are configurable under `player-zombies.*-chance-percent`; the remainder becomes an ordinary player zombie.
 - Player Crawlers use the crawler body orientation and crawl loop and are marked for existing crawler death loot. Player Hulks use a larger scale, higher health, higher attack damage, and heavy-walk animation. Player Poppers retain the Popper explosion and offspring behavior (one Crawler plus 0–4 vanilla Cave Spiders).
 - On first startup with BetterModel installed, Dead Streets copies its four dedicated player-zombie model assets into `plugins/BetterModel/models/` if they are not already present, then requests a BetterModel reload. Existing files are never overwritten. If a model is unavailable, the corresponding zombie remains functional with its native appearance.
 - BetterModel is required to render the actual player skin. Without it, the zombie gameplay still works but the mob uses the vanilla zombie appearance.
@@ -42,7 +42,7 @@ Crawler loot is triggered by a crawler's **death**, independently of the player'
 - **The Popper explodes strictly on death.** The death animation plays first when BetterModel and the model asset are available; detonation follows its completion. A safety fallback prevents a missing animation callback from suppressing the death blast.
 - Each death attempts exactly one crawler-marked managed zombie and creates a uniformly random 0–4 Cave Spiders. The crawler is eligible for the existing crawler death loot.
 - The blast defaults to power 2.5, does not set fire, and does not break blocks. Nearby entities still take explosion damage.
-- BetterModel is an optional visual dependency for Dead Streets, but required for the custom model and animations. The existing R13 JAR is compatible with the R13 model pack and degrades to the vanilla zombie appearance when BetterModel or the model asset is absent.
+- BetterModel is an optional visual dependency for Dead Streets, but required for the custom model and animations. The existing R14 JAR is compatible with the R13 model pack and degrades to the vanilla zombie appearance when BetterModel or the model asset is absent.
 
 ### Install the voxel Popper model
 
@@ -61,9 +61,9 @@ The R13 archive supersedes the earlier R12 model archive.
 
 ## Build and tests
 
-Run `bash test_core.sh` with Java 25. For a Paper 26.2 compile, run `mvn -B -ntp -DskipTests package`. The resulting JAR is `target/DeadStreets_R13.jar`.
+Run `bash test_core.sh` with Java 25. For a Paper 26.2 compile, run `mvn -B -ntp -DskipTests package`. The resulting JAR is `target/DeadStreets_R14.jar`.
 
-The GitHub Actions workflow runs the core harness, compiles the Paper plugin, and uploads `DeadStreets_R12.jar` as the `DeadStreets_R12` workflow artifact.
+The GitHub Actions workflow runs the core harness, compiles the Paper plugin, and uploads `DeadStreets_R14.jar` as the `DeadStreets_R14` workflow artifact.
 
 For offline local compilation, use `build_offline.sh` with `PAPER_API_JAR` set to a resolved Paper API JAR and `JAVA_HOME` set to Java 25. The script embeds only compiled plugin code and config, not the API dependency.
 

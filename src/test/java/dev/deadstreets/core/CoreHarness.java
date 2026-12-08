@@ -91,14 +91,17 @@ public final class CoreHarness {
         var playerZombieChances = PlayerZombieRules.Chances.DEFAULT;
         check(PlayerZombieRules.choose(playerZombieChances, 0.0) == PlayerZombieRules.Variant.CRAWLER,
                 "player zombie first subtype boundary");
-        check(PlayerZombieRules.choose(playerZombieChances, 7.999) == PlayerZombieRules.Variant.CRAWLER,
-                "crawler weight");
-        check(PlayerZombieRules.choose(playerZombieChances, 8.0) == PlayerZombieRules.Variant.HULK,
-                "hulk boundary");
-        check(PlayerZombieRules.choose(playerZombieChances, 14.0) == PlayerZombieRules.Variant.POPPER,
-                "popper boundary");
-        check(PlayerZombieRules.choose(playerZombieChances, 20.0) == PlayerZombieRules.Variant.NORMAL,
-                "remaining weight selects normal player zombie");
+        check(playerZombieChances.crawler() > playerZombieChances.hulk()
+                        && playerZombieChances.crawler() > playerZombieChances.popper(),
+                "crawler is the most likely special player-zombie variant");
+        check(PlayerZombieRules.choose(playerZombieChances, 14.999) == PlayerZombieRules.Variant.CRAWLER,
+                "crawler 15 percent weight");
+        check(PlayerZombieRules.choose(playerZombieChances, 15.0) == PlayerZombieRules.Variant.HULK,
+                "hulk boundary after crawler");
+        check(PlayerZombieRules.choose(playerZombieChances, 20.0) == PlayerZombieRules.Variant.POPPER,
+                "popper boundary after hulk");
+        check(PlayerZombieRules.choose(playerZombieChances, 25.0) == PlayerZombieRules.Variant.NORMAL,
+                "remaining 75 percent selects normal player zombie");
         check(PlayerZombieRules.choose(new PlayerZombieRules.Chances(0,0,100), 99.999)
                 == PlayerZombieRules.Variant.POPPER, "100 percent special subtype");
         check(PlayerZombieRules.Variant.parse("crawler") == PlayerZombieRules.Variant.CRAWLER,
@@ -107,6 +110,6 @@ public final class CoreHarness {
         catch (IllegalArgumentException expected) { assertions++; }
         try { PlayerZombieRules.choose(playerZombieChances, 100.0); throw new AssertionError("variant roll range"); }
         catch (IllegalArgumentException expected) { assertions++; }
-        System.out.println("PASS " + assertions + " Dead Streets R13 core assertions, JDK " + Runtime.version());
+        System.out.println("PASS " + assertions + " Dead Streets R14 core assertions, JDK " + Runtime.version());
     }
 }

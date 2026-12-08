@@ -111,6 +111,7 @@ final class PlayerZombieManager implements Listener {
     }
 
     void start() {
+        migrateLegacyVariantDefaults();
         Bukkit.getPluginManager().registerEvents(this, plugin);
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             installModelAssets();
@@ -176,15 +177,36 @@ final class PlayerZombieManager implements Listener {
         }
     }
 
+    /**
+     * Existing R13 configs may already contain the shipped 8/6/6 values.
+     * Migrate only that exact untouched default trio; preserve any administrator
+     * who has customized even one subtype chance.
+     */
+    private void migrateLegacyVariantDefaults() {
+        var config = plugin.getConfig();
+        double crawler = config.getDouble("player-zombies.crawler-chance-percent", 8.0);
+        double hulk = config.getDouble("player-zombies.hulk-chance-percent", 6.0);
+        double popper = config.getDouble("player-zombies.popper-chance-percent", 6.0);
+        if (Math.abs(crawler - 8.0) < 0.000001
+                && Math.abs(hulk - 6.0) < 0.000001
+                && Math.abs(popper - 6.0) < 0.000001) {
+            config.set("player-zombies.crawler-chance-percent", 15.0);
+            config.set("player-zombies.hulk-chance-percent", 5.0);
+            config.set("player-zombies.popper-chance-percent", 5.0);
+            plugin.saveConfig();
+            plugin.getLogger().info("Migrated default player-zombie subtype chances to Crawler 15%, Hulk 5%, Popper 5%.");
+        }
+    }
+
     private PlayerZombieRules.Variant chooseVariant() {
-        double crawler = readChance("player-zombies.crawler-chance-percent", 8.0);
-        double hulk = readChance("player-zombies.hulk-chance-percent", 6.0);
-        double popper = readChance("player-zombies.popper-chance-percent", 6.0);
+        double crawler = readChance("player-zombies.crawler-chance-percent", 15.0);
+        double hulk = readChance("player-zombies.hulk-chance-percent", 5.0);
+        double popper = readChance("player-zombies.popper-chance-percent", 5.0);
         try {
             return PlayerZombieRules.choose(new PlayerZombieRules.Chances(crawler, hulk, popper),
                     ThreadLocalRandom.current().nextDouble(100.0));
         } catch (IllegalArgumentException invalid) {
-            plugin.getLogger().warning("Player-zombie variant chances exceed valid bounds; using 8/6/6 percent: "
+            plugin.getLogger().warning("Player-zombie variant chances exceed valid bounds; using 15/5/5 percent: "
                     + invalid.getMessage());
             return PlayerZombieRules.choose(PlayerZombieRules.Chances.DEFAULT,
                     ThreadLocalRandom.current().nextDouble(100.0));
